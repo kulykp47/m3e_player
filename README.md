@@ -48,6 +48,11 @@
 
 ---
 
+## 📥 Скачать APK / Download APK
+
+- **Релиз / Release:** [M3E Player v1.0.0](https://github.com/kulykp47/m3e_player/releases/tag/v1.0.0)
+- **Прямая загрузка / Direct APK download:** [m3e-player-v1.0.0.apk](https://github.com/kulykp47/m3e_player/raw/v1.0.0/releases/m3e-player-v1.0.0.apk) (Android 8.0+, подписанный APK / signed APK, 3.9 MB)
+
 ## 🛠 Сборка / Build
 
 Требуется Android SDK 36 и JDK 17+ / Requires Android SDK 36 and JDK 17+:
@@ -56,4 +61,4 @@
 ./gradlew testDebugUnitTest assembleRelease
 ```
 
-Готовый подписанный APK / Signed release APK: `app/build/outputs/apk/release/app-release.apk` (доступен в разделе [Releases](https://github.com/kulykp47/m3e_player/releases)).
+Готовый подписанный APK / Signed release APK: `app/build/outputs/apk/release/app-release.apk`.
