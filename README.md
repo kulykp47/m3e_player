@@ -1,30 +1,59 @@
 # M3E Player
 
-Музыкальный плеер для Android в стиле **Material 3 Expressive** (Kotlin + Jetpack Compose + Material 3 1.5.0 + Media3 ExoPlayer).
+**RU:** Музыкальный плеер для Android в стиле **Material 3 Expressive** (Kotlin + Jetpack Compose + Material 3 + Media3 ExoPlayer). Автоматически подтягивает обложки (единую обложку на весь альбом) и синхронизированные тексты песен, собирает коллекции артистов и альбомов и динамически адаптирует цвета интерфейса под обложку трека или системную палитру Material You.
 
-## Возможности
+**EN:** An Android music player designed with **Material 3 Expressive** (Kotlin + Jetpack Compose + Material 3 + Media3 ExoPlayer). Automatically fetches cover art (applying a single unified album cover to all tracks in an album) and synchronized LRC lyrics, organizes music into Artist and Album collections, and dynamically adapts interface colors to the playing track's artwork or Android Material You system colors.
+
+---
+
+## 🇷🇺 Возможности
 
 - **Material 3 Expressive UI** (`MaterialExpressiveTheme`, `MotionScheme.expressive()`):
-  - Пружинные анимации, выразительные полигональные формы (`MaterialShapes`), индикатор загрузки `ContainedLoadingIndicator`, компактная навигация `ShortNavigationBar`.
-  - Интерактивный волнистый ползунок прогресса (плавная синусоидальная волна при воспроизведении и выравнивание на паузе).
-  - Морфирующая кнопка Play/Pause (плавная смена формы между кругом и скруглённым прямоугольником).
+  - Пружинные анимации, органические формы `MaterialShapes`, индикатор `ContainedLoadingIndicator` и компактная навигация `ShortNavigationBar`.
+  - Интерактивный волнистый ползунок прогресса (плавная синусоидальная волна во время воспроизведения и выравнивание на паузе).
+  - Морфирующая кнопка Play/Pause (плавное изменение формы между кругом и скруглённым прямоугольником).
 - **Динамическая цветовая палитра (переключатель в настройках)**:
-  - **Из обложки песни** — извлечение доминирующего цвета обложки (`QuantizerCelebi` + `Score` + HCT `SchemeExpressive` / `SchemeVibrant` / `SchemeTonalSpot`, спецификация 2025); если обложка не найдена — автоматически используется стандартная палитра.
+  - **Из обложки песни** — извлечение палитры из обложки текущего трека (`QuantizerCelebi` + `Score` + HCT-схемы `SPEC_2025`: *Expressive*, *Яркая*, *Тональная*). Если обложка не найдена — автоматически используется стандартная палитра.
   - **Цвета системы (Material You)** — системная динамическая палитра Android 12+ из обоев устройства.
   - **Стандартный цвет** — фирменная палитра Material 3 Expressive.
-  - Поддержка светлой, тёмной и системной тем оформления.
+  - Светлая, тёмная и системная темы оформления.
 - **Автозагрузка обложек и синхронизированных текстов**:
-  - Автоматический поиск обложек по названию и исполнителю (iTunes Search API, Deezer API, MusicBrainz + Cover Art Archive) с локальным кэшированием в Room.
-  - **Единая обложка на альбом** — все треки одного альбома используют один и тот же ключ обложки (`artworkKey == albumKey`), благодаря чему на все песни альбома применяется одна и та же обложка альбома.
-  - Автоматический поиск синхронизированных текстов песен в формате LRC (LRCLIB + локальные `.lrc` + резервный Lyrics.ovh) с автопрокруткой, подсветкой текущей строки и перемоткой по нажатию на строку.
-- **Коллекции (Артисты и Альбомы)**:
-  - Автоматическая группировка треков по исполнителям и альбомам с фильтрацией служебных папок (`Download`, `Music` и др.).
-  - Загрузка портретов артистов, отдельные экраны альбома и артиста, очередь воспроизведения и фоновое воспроизведение через `MediaSessionService`.
+  - **Единая обложка на альбом** — все песни одного альбома используют один ключ обложки (`artworkKey == albumKey`), поэтому ко всем трекам альбома применяется одна и та же обложка.
+  - Поиск обложек по названию и исполнителю (iTunes Search API → Deezer API → MusicBrainz / Cover Art Archive) и портретов артистов с кэшированием в Room.
+  - Поиск синхронизированных LRC-текстов (LRCLIB + локальные `.lrc` + резервный Lyrics.ovh) с автопрокруткой, подсветкой активной строки и перемоткой по нажатию на строку.
+- **Коллекции и воспроизведение**:
+  - Автоматические коллекции **Альбомы** и **Артисты** с фильтрацией служебных папок (`Download`, `Music` и др.), плюс импорт отдельных аудиофайлов через системный проводник.
+  - Фоновое воспроизведение на базе Media3 `ExoPlayer` и `MediaSessionService`, очередь воспроизведения, перемешивание/повтор и обложка на экране блокировки.
 
-## Сборка
+---
+
+## 🇬🇧 Features
+
+- **Material 3 Expressive UI** (`MaterialExpressiveTheme`, `MotionScheme.expressive()`):
+  - Spring-driven motion, expressive `MaterialShapes` polygons, `ContainedLoadingIndicator`, and `ShortNavigationBar`.
+  - Interactive wavy progress scrubber (animated sine wave while playing, flattening smoothly when paused).
+  - Morphing Play/Pause hero button transitioning smoothly between a circle and a rounded squircle.
+- **Dynamic Interface Theming (Configurable in Settings)**:
+  - **From Track Cover Art** — extracts a full Material 3 Expressive (`SPEC_2025`) color scheme from the active track's artwork via `QuantizerCelebi` + `Score` + HCT (*Expressive*, *Vibrant*, or *Tonal Spot*). Automatically falls back to the default palette when no cover is found.
+  - **System Colors (Material You)** — uses Android 12+ wallpaper-based system dynamic colors.
+  - **Default Palette** — always uses the curated Material 3 Expressive palette.
+  - Supports System, Light, and Dark appearance modes.
+- **Automatic Artwork, Unified Album Covers & Synced Lyrics**:
+  - **Unified Album Artwork** — every track belonging to the same album shares a single `artworkKey == albumKey`, guaranteeing the exact same album cover across all songs in that album.
+  - Automatic cover art lookup by title & artist (iTunes Search API → Deezer API → MusicBrainz / Cover Art Archive) plus artist portraits, cached locally with Room.
+  - Automatic time-synced LRC lyrics via LRCLIB (plus local `.lrc` sidecars and Lyrics.ovh fallback) with live auto-scrolling, highlighted active line, and tap-to-seek.
+- **Collections & Background Playback**:
+  - Automatically organizes local audio into **Albums** and **Artists** collections while filtering out generic OS folders (`Download`, `Music`, etc.), plus manual audio file import via SAF.
+  - Background playback via Media3 `ExoPlayer` & `MediaSessionService`, live queue management, shuffle/repeat modes, and lockscreen artwork controls.
+
+---
+
+## 🛠 Сборка / Build
+
+Требуется Android SDK 36 и JDK 17+ / Requires Android SDK 36 and JDK 17+:
 
 ```bash
 ./gradlew testDebugUnitTest assembleRelease
 ```
 
-Готовый подписанный APK: `app/build/outputs/apk/release/app-release.apk` (также скопирован в корень репозитория как `m3e-player.apk`).
+Готовый подписанный APK / Signed release APK: `app/build/outputs/apk/release/app-release.apk` (доступен в разделе [Releases](https://github.com/kulykp47/m3e_player/releases)).
