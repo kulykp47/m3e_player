@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Expressive scalloped/clover sound emblem -->
+    <path
+        android:fillColor="#EADDFF"
+        android:pathData="M54,25 C61,25 65,30 70,32 C76,34 83,35 83,43 C83,49 80,52 80,56 C80,60 83,65 81,71 C78,78 71,78 66,81 C61,83 58,86 54,86 C50,86 47,83 42,81 C37,78 30,78 27,71 C25,65 28,60 28,56 C28,52 25,49 25,43 C25,35 32,34 38,32 C43,30 47,25 54,25 Z" />
+    <!-- Playful musical note with expressive curves -->
+    <path
+        android:fillColor="#381E72"
+        android:pathData="M58,36 L70,33 L70,41 L61,43.5 L61,63 C61,68.2 56.3,72 50.8,72 C45.5,72 41.5,68.4 41.5,63.8 C41.5,59 45.8,55.4 51.2,55.4 C53.4,55.4 55.3,56 56.8,57 L56.8,37.8 C56.8,36.9 57.3,36.2 58,36 Z" />
+    <!-- Expressive wavy accent -->
+    <path
+        android:fillColor="#FF8FB1"
+        android:pathData="M35,48 C37,45 40,45 42,48 C44,51 47,51 49,48 L49,52 C47,55 44,55 42,52 C40,49 37,49 35,52 Z" />
+</vector>

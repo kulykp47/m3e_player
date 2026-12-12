@@ -1,0 +1,455 @@
+package com.kulykp47.m3eplayer.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kulykp47.m3eplayer.ui.components.MiniPlayerBar
+import com.kulykp47.m3eplayer.ui.state.MainViewModel
+
+enum class MainTab(
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+) {
+    TRACKS("Треки", Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
+    ALBUMS("Альбомы", Icons.Rounded.Album, Icons.Outlined.Album),
+    ARTISTS("Артисты", Icons.Rounded.Person, Icons.Outlined.Person),
+    SETTINGS("Настройки", Icons.Rounded.Settings, Icons.Outlined.Settings)
+}
+
+private sealed interface DetailRoute {
+    data class AlbumDetail(val albumKey: String) : DetailRoute
+    data class ArtistDetail(val artistKey: String) : DetailRoute
+}
+
+@Composable
+fun MainScreen(
+    viewModel: MainViewModel,
+    hasAudioPermission: Boolean,
+    onRequestAudioPermission: () -> Unit,
+    onPickAudioFiles: () -> Unit
+) {
+    val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val artists by viewModel.artists.collectAsStateWithLifecycle()
+    val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
+    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
+    val artworkMap by viewModel.artworkMap.collectAsStateWithLifecycle()
+    val artistImages by viewModel.artistImages.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val currentLyrics by viewModel.currentLyrics.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val isNowPlayingExpanded by viewModel.isNowPlayingExpanded.collectAsStateWithLifecycle()
+    val activeArtworkSeed by viewModel.activeArtworkSeedColorArgb.collectAsStateWithLifecycle()
+    val cacheStats by viewModel.cacheStats.collectAsStateWithLifecycle()
+    val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
+
+    var selectedTab by remember { mutableStateOf(MainTab.TRACKS) }
+    val detailStack = remember { mutableStateListOf<DetailRoute>() }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(snackbarMessage) {
+        snackbarMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearSnackbar()
+        }
+    }
+
+    // System back button closes NowPlaying first, then pops detail routes
+    BackHandler(enabled = isNowPlayingExpanded || detailStack.isNotEmpty()) {
+        when {
+            isNowPlayingExpanded -> viewModel.setNowPlayingExpanded(false)
+            detailStack.isNotEmpty() -> detailStack.removeAt(detailStack.lastIndex)
+        }
+    }
+
+    val openAlbum: (String) -> Unit = { albumKey ->
+        if (albums.any { it.albumKey == albumKey }) {
+            detailStack.add(DetailRoute.AlbumDetail(albumKey))
+        }
+    }
+
+    val openArtist: (String) -> Unit = { artistKey ->
+        if (artists.any { it.artistKey == artistKey }) {
+            detailStack.add(DetailRoute.ArtistDetail(artistKey))
+        }
+    }
+
+    val hasActiveTrack = playbackState.currentTrack != null
+    val listBottomPadding = if (hasActiveTrack) 168.dp else 96.dp
+    val cs = MaterialTheme.colorScheme
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = cs.surface,
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = if (hasActiveTrack) 78.dp else 8.dp)
+                )
+            },
+            bottomBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                ) {
+                    AnimatedVisibility(
+                        visible = hasActiveTrack,
+                        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+                        exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
+                    ) {
+                        val currentTrack = playbackState.currentTrack
+                        MiniPlayerBar(
+                            playbackState = playbackState,
+                            artworkPath = currentTrack?.let { artworkMap[it.artworkKey]?.localPath },
+                            onExpand = { viewModel.setNowPlayingExpanded(true) },
+                            onTogglePlayPause = viewModel::togglePlayPause,
+                            onSkipNext = viewModel::skipNext
+                        )
+                    }
+
+                    ShortNavigationBar(
+                        containerColor = cs.surfaceContainer,
+                        contentColor = cs.onSurface,
+                        windowInsets = WindowInsets(0, 0, 0, 0)
+                    ) {
+                        MainTab.entries.forEach { tab ->
+                            val isSelected = selectedTab == tab && detailStack.isEmpty()
+                            ShortNavigationBarItem(
+                                selected = isSelected,
+                                onClick = {
+                                    selectedTab = tab
+                                    detailStack.clear()
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = tab.label,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(top = innerPadding.calculateTopPadding())
+            ) {
+                val activeDetail = detailStack.lastOrNull()
+                val showPermissionGate = !hasAudioPermission &&
+                    tracks.isEmpty() &&
+                    selectedTab != MainTab.SETTINGS &&
+                    activeDetail == null
+
+                if (showPermissionGate) {
+                    PermissionOnboardingScreen(
+                        onRequestPermission = onRequestAudioPermission,
+                        onPickAudioFiles = onPickAudioFiles
+                    )
+                } else {
+                    AnimatedContent(
+                        targetState = activeDetail ?: selectedTab,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "main_nav_content"
+                    ) { target ->
+                        when (target) {
+                            is DetailRoute.AlbumDetail -> {
+                                val album = albums.firstOrNull { it.albumKey == target.albumKey }
+                                if (album != null) {
+                                    AlbumDetailScreen(
+                                        album = album,
+                                        artworkPath = artworkMap[album.albumKey]?.localPath,
+                                        playbackState = playbackState,
+                                        bottomPadding = listBottomPadding,
+                                        onBack = { detailStack.removeAt(detailStack.lastIndex) },
+                                        onPlayAlbum = { startIdx, shuffle ->
+                                            viewModel.playAlbum(album, startIndex = startIdx, shuffle = shuffle)
+                                        },
+                                        onPlayNext = viewModel::playNext,
+                                        onAddToQueue = viewModel::addToQueue,
+                                        onOpenArtist = openArtist,
+                                        onRefreshAlbumArtwork = { viewModel.refreshAlbumArtwork(album) }
+                                    )
+                                }
+                            }
+
+                            is DetailRoute.ArtistDetail -> {
+                                val artist = artists.firstOrNull { it.artistKey == target.artistKey }
+                                if (artist != null) {
+                                    ArtistDetailScreen(
+                                        artist = artist,
+                                        artistPortraitPath = artistImages[artist.artistKey],
+                                        artworkMap = artworkMap,
+                                        playbackState = playbackState,
+                                        bottomPadding = listBottomPadding,
+                                        onBack = { detailStack.removeAt(detailStack.lastIndex) },
+                                        onPlayTracks = viewModel::playTrackInList,
+                                        onPlayNext = viewModel::playNext,
+                                        onAddToQueue = viewModel::addToQueue,
+                                        onOpenAlbum = { album -> openAlbum(album.albumKey) }
+                                    )
+                                }
+                            }
+
+                            MainTab.TRACKS -> {
+                                TracksScreen(
+                                    tracks = tracks,
+                                    artworkMap = artworkMap,
+                                    playbackState = playbackState,
+                                    searchQuery = searchQuery,
+                                    isScanning = isScanning,
+                                    bottomPadding = listBottomPadding,
+                                    onSearchChange = viewModel::setSearchQuery,
+                                    onPlayTrack = viewModel::playTrackInList,
+                                    onPlayNext = viewModel::playNext,
+                                    onAddToQueue = viewModel::addToQueue,
+                                    onOpenAlbum = openAlbum,
+                                    onOpenArtist = openArtist,
+                                    onRequestArtwork = viewModel::requestArtworkForTrack,
+                                    onRescan = viewModel::scanLibrary,
+                                    onPickAudioFiles = onPickAudioFiles
+                                )
+                            }
+
+                            MainTab.ALBUMS -> {
+                                AlbumsScreen(
+                                    albums = albums,
+                                    artworkMap = artworkMap,
+                                    bottomPadding = listBottomPadding,
+                                    onAlbumClick = { album -> openAlbum(album.albumKey) },
+                                    onRequestAlbumArtwork = viewModel::requestArtworkForAlbum
+                                )
+                            }
+
+                            MainTab.ARTISTS -> {
+                                ArtistsScreen(
+                                    artists = artists,
+                                    artistImages = artistImages,
+                                    artworkMap = artworkMap,
+                                    bottomPadding = listBottomPadding,
+                                    onArtistClick = { artist -> openArtist(artist.artistKey) }
+                                )
+                            }
+
+                            MainTab.SETTINGS -> {
+                                SettingsScreen(
+                                    settings = settings,
+                                    hasActiveArtworkColor = activeArtworkSeed != null,
+                                    cacheStats = cacheStats,
+                                    bottomPadding = listBottomPadding,
+                                    onColorSourceChange = viewModel::setColorThemeSource,
+                                    onThemeModeChange = viewModel::setThemeMode,
+                                    onPaletteStyleChange = viewModel::setAlbumPaletteStyle,
+                                    onAutoFetchChange = viewModel::setAutoFetchMetadata,
+                                    onRescanLibrary = viewModel::scanLibrary,
+                                    onPickAudioFiles = onPickAudioFiles,
+                                    onClearCache = viewModel::clearMetadataCache
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Full-screen Now Playing overlay with expressive spring transition
+        AnimatedVisibility(
+            visible = isNowPlayingExpanded && playbackState.currentTrack != null,
+            enter = slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) + fadeIn(),
+            exit = slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = spring(stiffness = Spring.StiffnessMedium)
+            ) + fadeOut()
+        ) {
+            NowPlayingScreen(
+                playbackState = playbackState,
+                artworkMap = artworkMap,
+                lyrics = currentLyrics,
+                onCollapse = { viewModel.setNowPlayingExpanded(false) },
+                onTogglePlayPause = viewModel::togglePlayPause,
+                onSeekTo = viewModel::seekTo,
+                onSkipNext = viewModel::skipNext,
+                onSkipPrevious = viewModel::skipPrevious,
+                onToggleShuffle = viewModel::toggleShuffle,
+                onCycleRepeat = viewModel::cycleRepeatMode,
+                onRefreshArtwork = viewModel::refreshCurrentTrackArtwork,
+                onRefreshLyrics = viewModel::refreshCurrentLyrics,
+                onJumpToQueueIndex = viewModel::jumpToQueueIndex,
+                onRemoveFromQueue = viewModel::removeFromQueue,
+                onOpenAlbum = openAlbum,
+                onOpenArtist = openArtist
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermissionOnboardingScreen(
+    onRequestPermission: () -> Unit,
+    onPickAudioFiles: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val emblemShape = MaterialShapes.Cookie9Sided.toShape()
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(36.dp),
+            color = cs.surfaceContainerLow,
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Surface(
+                    shape = emblemShape,
+                    color = cs.primaryContainer,
+                    modifier = Modifier.size(104.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            tint = cs.onPrimaryContainer,
+                            modifier = Modifier.size(48.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                Text(
+                    text = "Добро пожаловать в M3E Player",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    color = cs.onSurface
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "Откройте доступ к аудиофайлам на устройстве — плеер соберёт коллекции артистов и альбомов, подтянет обложки и синхронизированные тексты песен",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(26.dp))
+
+                Button(
+                    onClick = onRequestPermission,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                ) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Разрешить доступ к музыке", fontWeight = FontWeight.Bold)
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                FilledTonalButton(
+                    onClick = onPickAudioFiles,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Выбрать файлы вручную", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
