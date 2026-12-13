@@ -54,8 +54,8 @@
 
 ## 📥 Скачать APK / Download APK
 
-- **Релиз / Release:** [M3E Player v1.0.0](https://github.com/kulykp47/m3e_player/releases/tag/v1.0.0)
-- **Прямая загрузка / Direct APK download:** [m3e-player-v1.0.0.apk](https://github.com/kulykp47/m3e_player/raw/v1.0.0/releases/m3e-player-v1.0.0.apk) (Android 8.0+, подписанный APK / signed APK, 3.9 MB)
+- **Релиз / Release:** [M3E Player v1.1.0](https://github.com/kulykp47/m3e_player/releases/tag/v1.1.0)
+- **Прямая загрузка / Direct APK download:** [m3e-player-v1.1.0.apk](https://github.com/kulykp47/m3e_player/raw/v1.1.0/releases/m3e-player-v1.1.0.apk) (Android 8.0+, подписанный APK / signed APK, 3.9 MB)
 
 ## 🛠 Сборка / Build
 
