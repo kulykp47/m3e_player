@@ -59,12 +59,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val pickMusicFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri: Uri? ->
+        if (treeUri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            viewModel.addSafFolder(treeUri)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         hasAudioPermission = checkAudioPermission()
-        viewModel.scanLibrary()
         handleIncomingAudioIntent(intent)
 
         setContent {
@@ -79,7 +92,8 @@ class MainActivity : ComponentActivity() {
                     viewModel = viewModel,
                     hasAudioPermission = hasAudioPermission,
                     onRequestAudioPermission = ::requestAudioAndNotificationPermissions,
-                    onPickAudioFiles = { pickAudioFilesLauncher.launch(arrayOf("audio/*")) }
+                    onPickAudioFiles = { pickAudioFilesLauncher.launch(arrayOf("audio/*")) },
+                    onPickMusicFolder = { pickMusicFolderLauncher.launch(null) }
                 )
             }
         }

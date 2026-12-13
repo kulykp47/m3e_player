@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kulykp47.m3eplayer.data.model.AlbumPaletteStyle
 import com.kulykp47.m3eplayer.data.model.ColorThemeSource
@@ -25,6 +26,8 @@ class SettingsRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ALBUM_PALETTE_STYLE = stringPreferencesKey("album_palette_style")
         val AUTO_FETCH_METADATA = booleanPreferencesKey("auto_fetch_metadata")
+        val FOLDER_FILTER_ENABLED = booleanPreferencesKey("folder_filter_enabled")
+        val SELECTED_FOLDERS = stringSetPreferencesKey("selected_folders")
     }
 
     val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data.map { prefs ->
@@ -38,7 +41,9 @@ class SettingsRepository(private val context: Context) {
             albumPaletteStyle = prefs[Keys.ALBUM_PALETTE_STYLE]
                 ?.let { runCatching { AlbumPaletteStyle.valueOf(it) }.getOrNull() }
                 ?: AlbumPaletteStyle.EXPRESSIVE,
-            autoFetchMetadata = prefs[Keys.AUTO_FETCH_METADATA] ?: true
+            autoFetchMetadata = prefs[Keys.AUTO_FETCH_METADATA] ?: true,
+            folderFilterEnabled = prefs[Keys.FOLDER_FILTER_ENABLED] ?: false,
+            selectedFolders = prefs[Keys.SELECTED_FOLDERS] ?: emptySet()
         )
     }
 
@@ -56,5 +61,44 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoFetchMetadata(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.AUTO_FETCH_METADATA] = enabled }
+    }
+
+    suspend fun toggleMediaStoreFolder(folderPath: String, allAvailableMediaFolders: Set<String>) {
+        context.settingsDataStore.edit { prefs ->
+            val filterEnabled = prefs[Keys.FOLDER_FILTER_ENABLED] ?: false
+            val currentSet = if (filterEnabled) {
+                (prefs[Keys.SELECTED_FOLDERS] ?: emptySet()).toMutableSet()
+            } else {
+                allAvailableMediaFolders.toMutableSet()
+            }
+
+            if (folderPath in currentSet) {
+                currentSet.remove(folderPath)
+            } else {
+                currentSet.add(folderPath)
+            }
+
+            if (allAvailableMediaFolders.isNotEmpty() && currentSet.containsAll(allAvailableMediaFolders)) {
+                prefs[Keys.FOLDER_FILTER_ENABLED] = false
+                prefs[Keys.SELECTED_FOLDERS] = emptySet()
+            } else {
+                prefs[Keys.FOLDER_FILTER_ENABLED] = true
+                prefs[Keys.SELECTED_FOLDERS] = currentSet
+            }
+        }
+    }
+
+    suspend fun selectAllMediaStoreFolders() {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.FOLDER_FILTER_ENABLED] = false
+            prefs[Keys.SELECTED_FOLDERS] = emptySet()
+        }
+    }
+
+    suspend fun clearAllMediaStoreFolders() {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.FOLDER_FILTER_ENABLED] = true
+            prefs[Keys.SELECTED_FOLDERS] = emptySet()
+        }
     }
 }

@@ -33,6 +33,19 @@ enum class RepeatMode {
 }
 
 /**
+ * Represents a device folder or SAF folder tree containing audio files.
+ */
+data class AudioFolder(
+    val folderPath: String,
+    val displayName: String,
+    val parentPath: String,
+    val trackCount: Int,
+    val isSafTree: Boolean = false,
+    val treeUri: String? = null,
+    val isEnabled: Boolean = true
+)
+
+/**
  * Represents a single audio track on the device.
  *
  * All tracks belonging to the same album share an identical [albumKey] and therefore
@@ -42,6 +55,7 @@ data class Track(
     val id: Long,
     val contentUri: String,
     val filePath: String?,
+    val folderPath: String = "",
     val title: String,
     val artist: String,
     val albumArtist: String,
@@ -53,7 +67,8 @@ data class Track(
     val trackNumber: Int,
     val year: Int,
     val dateAddedSec: Long,
-    val isImported: Boolean = false
+    val isImported: Boolean = false,
+    val hasCustomMetadata: Boolean = false
 ) {
     val hasRealAlbum: Boolean get() = albumKey != null
 }
@@ -116,7 +131,9 @@ data class UserSettings(
     val colorThemeSource: ColorThemeSource = ColorThemeSource.ALBUM_ART,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val albumPaletteStyle: AlbumPaletteStyle = AlbumPaletteStyle.EXPRESSIVE,
-    val autoFetchMetadata: Boolean = true
+    val autoFetchMetadata: Boolean = true,
+    val folderFilterEnabled: Boolean = false,
+    val selectedFolders: Set<String> = emptySet()
 )
 
 data class PlaybackState(

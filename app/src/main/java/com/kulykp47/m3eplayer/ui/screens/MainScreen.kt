@@ -59,11 +59,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kulykp47.m3eplayer.data.model.Album
+import com.kulykp47.m3eplayer.data.model.Track
+import com.kulykp47.m3eplayer.ui.components.EditAlbumDialog
+import com.kulykp47.m3eplayer.ui.components.EditTrackDialog
 import com.kulykp47.m3eplayer.ui.components.MiniPlayerBar
 import com.kulykp47.m3eplayer.ui.state.MainViewModel
 
@@ -88,11 +93,13 @@ fun MainScreen(
     viewModel: MainViewModel,
     hasAudioPermission: Boolean,
     onRequestAudioPermission: () -> Unit,
-    onPickAudioFiles: () -> Unit
+    onPickAudioFiles: () -> Unit,
+    onPickMusicFolder: () -> Unit
 ) {
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val artists by viewModel.artists.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val artworkMap by viewModel.artworkMap.collectAsStateWithLifecycle()
@@ -108,6 +115,9 @@ fun MainScreen(
     var selectedTab by remember { mutableStateOf(MainTab.TRACKS) }
     val detailStack = remember { mutableStateListOf<DetailRoute>() }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    var editingTrack by remember { mutableStateOf<Track?>(null) }
+    var editingAlbum by remember { mutableStateOf<Album?>(null) }
 
     LaunchedEffect(snackbarMessage) {
         snackbarMessage?.let { msg ->
@@ -137,24 +147,20 @@ fun MainScreen(
     }
 
     val hasActiveTrack = playbackState.currentTrack != null
-    val listBottomPadding = if (hasActiveTrack) 168.dp else 96.dp
     val cs = MaterialTheme.colorScheme
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = cs.surface,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = {
                 SnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = Modifier.padding(bottom = if (hasActiveTrack) 78.dp else 8.dp)
+                    modifier = Modifier.padding(bottom = 6.dp)
                 )
             },
             bottomBar = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     AnimatedVisibility(
                         visible = hasActiveTrack,
                         enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
@@ -170,37 +176,52 @@ fun MainScreen(
                         )
                     }
 
-                    ShortNavigationBar(
-                        containerColor = cs.surfaceContainer,
+                    // Solid edge-to-edge surface extending flush all the way behind the gesture navigation bar
+                    Surface(
+                        color = cs.surfaceContainer,
                         contentColor = cs.onSurface,
-                        windowInsets = WindowInsets(0, 0, 0, 0)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        MainTab.entries.forEach { tab ->
-                            val isSelected = selectedTab == tab && detailStack.isEmpty()
-                            ShortNavigationBarItem(
-                                selected = isSelected,
-                                onClick = {
-                                    selectedTab = tab
-                                    detailStack.clear()
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = tab.label,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                        ) {
+                            ShortNavigationBar(
+                                containerColor = Color.Transparent,
+                                contentColor = cs.onSurface,
+                                windowInsets = WindowInsets(0, 0, 0, 0)
+                            ) {
+                                MainTab.entries.forEach { tab ->
+                                    val isSelected = selectedTab == tab && detailStack.isEmpty()
+                                    ShortNavigationBarItem(
+                                        selected = isSelected,
+                                        onClick = {
+                                            selectedTab = tab
+                                            detailStack.clear()
+                                        },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = tab.label
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = tab.label,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        }
                                     )
                                 }
-                            )
+                            }
                         }
                     }
                 }
             }
         ) { innerPadding ->
+            val listBottomPadding = innerPadding.calculateBottomPadding() + 12.dp
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -240,6 +261,8 @@ fun MainScreen(
                                         onPlayNext = viewModel::playNext,
                                         onAddToQueue = viewModel::addToQueue,
                                         onOpenArtist = openArtist,
+                                        onEditAlbum = { editingAlbum = album },
+                                        onEditTrack = { editingTrack = it },
                                         onRefreshAlbumArtwork = { viewModel.refreshAlbumArtwork(album) }
                                     )
                                 }
@@ -258,7 +281,8 @@ fun MainScreen(
                                         onPlayTracks = viewModel::playTrackInList,
                                         onPlayNext = viewModel::playNext,
                                         onAddToQueue = viewModel::addToQueue,
-                                        onOpenAlbum = { album -> openAlbum(album.albumKey) }
+                                        onOpenAlbum = { album -> openAlbum(album.albumKey) },
+                                        onEditTrack = { editingTrack = it }
                                     )
                                 }
                             }
@@ -277,6 +301,7 @@ fun MainScreen(
                                     onAddToQueue = viewModel::addToQueue,
                                     onOpenAlbum = openAlbum,
                                     onOpenArtist = openArtist,
+                                    onEditTrack = { editingTrack = it },
                                     onRequestArtwork = viewModel::requestArtworkForTrack,
                                     onRescan = viewModel::scanLibrary,
                                     onPickAudioFiles = onPickAudioFiles
@@ -289,6 +314,7 @@ fun MainScreen(
                                     artworkMap = artworkMap,
                                     bottomPadding = listBottomPadding,
                                     onAlbumClick = { album -> openAlbum(album.albumKey) },
+                                    onEditAlbum = { editingAlbum = it },
                                     onRequestAlbumArtwork = viewModel::requestArtworkForAlbum
                                 )
                             }
@@ -307,12 +333,19 @@ fun MainScreen(
                                 SettingsScreen(
                                     settings = settings,
                                     hasActiveArtworkColor = activeArtworkSeed != null,
+                                    folders = folders,
                                     cacheStats = cacheStats,
                                     bottomPadding = listBottomPadding,
                                     onColorSourceChange = viewModel::setColorThemeSource,
                                     onThemeModeChange = viewModel::setThemeMode,
                                     onPaletteStyleChange = viewModel::setAlbumPaletteStyle,
                                     onAutoFetchChange = viewModel::setAutoFetchMetadata,
+                                    onToggleMediaStoreFolder = viewModel::toggleMediaStoreFolder,
+                                    onSelectAllFolders = viewModel::selectAllMediaStoreFolders,
+                                    onClearAllFolders = viewModel::clearAllMediaStoreFolders,
+                                    onPickCustomFolder = onPickMusicFolder,
+                                    onToggleSafFolder = viewModel::toggleSafFolder,
+                                    onRemoveSafFolder = viewModel::removeSafFolder,
                                     onRescanLibrary = viewModel::scanLibrary,
                                     onPickAudioFiles = onPickAudioFiles,
                                     onClearCache = viewModel::clearMetadataCache
@@ -355,9 +388,57 @@ fun MainScreen(
                 onJumpToQueueIndex = viewModel::jumpToQueueIndex,
                 onRemoveFromQueue = viewModel::removeFromQueue,
                 onOpenAlbum = openAlbum,
-                onOpenArtist = openArtist
+                onOpenArtist = openArtist,
+                onEditTrack = { playbackState.currentTrack?.let { editingTrack = it } }
             )
         }
+    }
+
+    // Manual Track & Cover Editor Dialog
+    editingTrack?.let { trackToEdit ->
+        EditTrackDialog(
+            track = trackToEdit,
+            currentArtworkPath = artworkMap[trackToEdit.artworkKey]?.localPath,
+            onDismiss = { editingTrack = null },
+            onSave = { newTitle, newArtist, newAlbum, newCoverUri, resetCover ->
+                viewModel.editTrack(
+                    track = trackToEdit,
+                    newTitle = newTitle,
+                    newArtist = newArtist,
+                    newAlbum = newAlbum,
+                    newCoverUri = newCoverUri,
+                    resetCoverToAuto = resetCover
+                )
+            },
+            onResetTags = { viewModel.resetTrackEdits(trackToEdit) }
+        )
+    }
+
+    // Manual Album & Unified Cover Editor Dialog
+    editingAlbum?.let { albumToEdit ->
+        EditAlbumDialog(
+            album = albumToEdit,
+            currentArtworkPath = artworkMap[albumToEdit.albumKey]?.localPath,
+            onDismiss = { editingAlbum = null },
+            onSave = { newTitle, newArtist, newCoverUri, resetCover ->
+                viewModel.editAlbum(
+                    album = albumToEdit,
+                    newTitle = newTitle,
+                    newArtist = newArtist,
+                    newCoverUri = newCoverUri,
+                    resetCoverToAuto = resetCover,
+                    onAlbumKeyChanged = { newKey ->
+                        // Keep AlbumDetailScreen open seamlessly on the renamed album
+                        for (i in detailStack.indices) {
+                            val item = detailStack[i]
+                            if (item is DetailRoute.AlbumDetail && item.albumKey == albumToEdit.albumKey) {
+                                detailStack[i] = DetailRoute.AlbumDetail(newKey)
+                            }
+                        }
+                    }
+                )
+            }
+        )
     }
 }
 

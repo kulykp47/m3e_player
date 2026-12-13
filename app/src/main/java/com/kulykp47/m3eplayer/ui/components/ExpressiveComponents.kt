@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
@@ -534,6 +535,7 @@ fun TrackRow(
     onAddToQueue: () -> Unit,
     onOpenAlbum: (() -> Unit)? = null,
     onOpenArtist: (() -> Unit)? = null,
+    onEditTrack: (() -> Unit)? = null,
     trackNumberPrefix: Int? = null,
     modifier: Modifier = Modifier
 ) {
@@ -682,6 +684,16 @@ fun TrackRow(
                             onClick = {
                                 menuExpanded = false
                                 onOpenArtist()
+                            }
+                        )
+                    }
+                    if (onEditTrack != null) {
+                        DropdownMenuItem(
+                            text = { Text("Редактировать трек и обложку") },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onEditTrack()
                             }
                         )
                     }

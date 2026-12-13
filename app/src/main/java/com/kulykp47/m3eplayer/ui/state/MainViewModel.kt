@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.kulykp47.m3eplayer.data.model.Album
 import com.kulykp47.m3eplayer.data.model.AlbumPaletteStyle
 import com.kulykp47.m3eplayer.data.model.Artist
+import com.kulykp47.m3eplayer.data.model.AudioFolder
 import com.kulykp47.m3eplayer.data.model.ColorThemeSource
 import com.kulykp47.m3eplayer.data.model.LyricsData
 import com.kulykp47.m3eplayer.data.model.LyricsStatus
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -46,6 +48,7 @@ class MainViewModel(
     val tracks: StateFlow<List<Track>> = repository.tracks
     val albums: StateFlow<List<Album>> = repository.albums
     val artists: StateFlow<List<Artist>> = repository.artists
+    val folders: StateFlow<List<AudioFolder>> = repository.folders
     val isScanning: StateFlow<Boolean> = repository.isScanning
     val playbackState: StateFlow<PlaybackState> = playerController.playbackState
 
@@ -109,11 +112,31 @@ class MainViewModel(
             }
         }
 
+        // Propagate manual track/album metadata edits into active playback queue immediately
+        viewModelScope.launch {
+            tracks.collect { updated ->
+                playerController.syncTracksFromLibrary(updated)
+            }
+        }
+
+        // Re-scan automatically whenever persisted folder filter loads or changes
+        viewModelScope.launch {
+            settingsRepository.settingsFlow
+                .map { it.folderFilterEnabled to it.selectedFolders }
+                .distinctUntilChanged()
+                .collect {
+                    val latest = settingsRepository.settingsFlow.first()
+                    repository.refreshLibrary(latest)
+                }
+        }
+
         // Automatically fetch cover art and synced lyrics whenever the active track changes
         viewModelScope.launch {
             playbackState
                 .map { it.currentTrack }
-                .distinctUntilChanged { old, new -> old?.id == new?.id }
+                .distinctUntilChanged { old, new ->
+                    old?.id == new?.id && old?.title == new?.title && old?.artist == new?.artist
+                }
                 .collect { track ->
                     if (track == null) {
                         _currentLyrics.value = null
@@ -126,29 +149,148 @@ class MainViewModel(
 
     fun scanLibrary() {
         viewModelScope.launch {
-            repository.refreshLibrary(autoFetchMetadata = settings.value.autoFetchMetadata)
+            val latest = settingsRepository.settingsFlow.first()
+            repository.refreshLibrary(latest)
         }
     }
 
     fun importAudioFiles(uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            val count = repository.importAudioUris(uris, autoFetchMetadata = settings.value.autoFetchMetadata)
-            if (count > 0) {
-                _snackbarMessage.value = "Добавлено треков: $count"
+            val latest = settingsRepository.settingsFlow.first()
+            val count = repository.importAudioUris(uris, latest)
+            _snackbarMessage.value = if (count > 0) {
+                "Добавлено треков: $count"
             } else {
-                _snackbarMessage.value = "Не удалось прочитать выбранные аудиофайлы"
+                "Не удалось прочитать выбранные аудиофайлы"
             }
         }
     }
 
     fun playFromExternalUri(uri: Uri) {
         viewModelScope.launch {
-            repository.importAudioUris(listOf(uri), autoFetchMetadata = settings.value.autoFetchMetadata)
+            val latest = settingsRepository.settingsFlow.first()
+            repository.importAudioUris(listOf(uri), latest)
             val match = tracks.value.firstOrNull { it.contentUri == uri.toString() }
             if (match != null) {
                 playTrackInList(listOf(match), 0)
                 _isNowPlayingExpanded.value = true
+            }
+        }
+    }
+
+    // ---- Folder selection & SAF tree import ----
+
+    fun toggleMediaStoreFolder(folderPath: String) {
+        viewModelScope.launch {
+            val allMediaFolders = folders.value
+                .filter { !it.isSafTree }
+                .mapTo(HashSet()) { it.folderPath }
+            settingsRepository.toggleMediaStoreFolder(folderPath, allMediaFolders)
+        }
+    }
+
+    fun selectAllMediaStoreFolders() {
+        viewModelScope.launch {
+            settingsRepository.selectAllMediaStoreFolders()
+        }
+    }
+
+    fun clearAllMediaStoreFolders() {
+        viewModelScope.launch {
+            settingsRepository.clearAllMediaStoreFolders()
+        }
+    }
+
+    fun addSafFolder(treeUri: Uri) {
+        viewModelScope.launch {
+            val latest = settingsRepository.settingsFlow.first()
+            val name = repository.addSafFolder(treeUri, latest)
+            _snackbarMessage.value = "Папка «$name» добавлена"
+        }
+    }
+
+    fun toggleSafFolder(treeUri: String, enabled: Boolean) {
+        viewModelScope.launch {
+            val latest = settingsRepository.settingsFlow.first()
+            repository.setSafFolderEnabled(treeUri, enabled, latest)
+        }
+    }
+
+    fun removeSafFolder(treeUri: String) {
+        viewModelScope.launch {
+            val latest = settingsRepository.settingsFlow.first()
+            repository.removeSafFolder(treeUri, latest)
+            _snackbarMessage.value = "Папка удалена из импорта"
+        }
+    }
+
+    // ---- Manual Track & Album Editing ----
+
+    fun editTrack(
+        track: Track,
+        newTitle: String,
+        newArtist: String,
+        newAlbum: String,
+        newCoverUri: Uri?,
+        resetCoverToAuto: Boolean
+    ) {
+        viewModelScope.launch {
+            val latest = settingsRepository.settingsFlow.first()
+            val updated = repository.updateTrackMetadata(
+                track = track,
+                newTitle = newTitle,
+                newArtist = newArtist,
+                newAlbum = newAlbum,
+                newCoverUri = newCoverUri,
+                resetCoverToAuto = resetCoverToAuto,
+                settings = latest
+            )
+            _snackbarMessage.value = when {
+                updated == null -> "Изменения сохранены"
+                newCoverUri != null && updated.hasRealAlbum ->
+                    "Трек и единая обложка альбома «${updated.album}» обновлены"
+                newCoverUri != null ->
+                    "Трек и обложка обновлены"
+                else ->
+                    "Данные трека «${updated.title}» сохранены"
+            }
+        }
+    }
+
+    fun resetTrackEdits(track: Track) {
+        viewModelScope.launch {
+            val latest = settingsRepository.settingsFlow.first()
+            repository.resetTrackMetadata(track, latest)
+            _snackbarMessage.value = "Исходные теги трека восстановлены"
+        }
+    }
+
+    fun editAlbum(
+        album: Album,
+        newTitle: String,
+        newArtist: String,
+        newCoverUri: Uri?,
+        resetCoverToAuto: Boolean,
+        onAlbumKeyChanged: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val latest = settingsRepository.settingsFlow.first()
+            val newKey = repository.updateAlbumMetadata(
+                album = album,
+                newTitle = newTitle,
+                newArtist = newArtist,
+                newCoverUri = newCoverUri,
+                resetCoverToAuto = resetCoverToAuto,
+                settings = latest
+            )
+            if (newKey != null && newKey != album.albumKey) {
+                onAlbumKeyChanged(newKey)
+            }
+            _snackbarMessage.value = if (newCoverUri != null) {
+                "Альбом и единая обложка применены ко всем ${album.trackCount} трекам"
+            } else {
+                "Альбом «${newTitle.trim().ifBlank { album.title }}» обновлён"
             }
         }
     }
@@ -268,7 +410,8 @@ class MainViewModel(
         viewModelScope.launch {
             settingsRepository.setAutoFetchMetadata(enabled)
             if (enabled) {
-                repository.refreshLibrary(autoFetchMetadata = true)
+                val latest = settingsRepository.settingsFlow.first()
+                repository.refreshLibrary(latest)
             }
         }
     }
@@ -277,9 +420,10 @@ class MainViewModel(
         viewModelScope.launch {
             repository.clearMetadataCache()
             _currentLyrics.value = null
-            _snackbarMessage.value = "Кэш обложек и текстов очищен"
-            if (settings.value.autoFetchMetadata) {
-                repository.refreshLibrary(autoFetchMetadata = true)
+            _snackbarMessage.value = "Кэш авто-обложек и текстов очищен"
+            val latest = settingsRepository.settingsFlow.first()
+            if (latest.autoFetchMetadata) {
+                repository.refreshLibrary(latest)
             }
         }
     }
@@ -287,12 +431,10 @@ class MainViewModel(
     private fun loadMetadataForActiveTrack(track: Track, forceRefresh: Boolean) {
         val allowNetwork = settings.value.autoFetchMetadata || forceRefresh
 
-        // Ensure artwork (unified album cover if track belongs to an album)
         viewModelScope.launch {
             repository.ensureArtworkForTrack(track, allowNetwork = allowNetwork, forceOnline = false)
         }
 
-        // Load synced/plain lyrics
         lyricsJob?.cancel()
         lyricsJob = viewModelScope.launch {
             _currentLyrics.value = LyricsData(

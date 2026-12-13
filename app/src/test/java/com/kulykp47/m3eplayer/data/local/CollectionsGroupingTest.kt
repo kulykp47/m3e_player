@@ -137,4 +137,90 @@ class CollectionsGroupingTest {
         assertEquals(2, ost.trackCount)
         assertTrue(ost.tracks.all { it.artworkKey == ost.albumKey })
     }
+
+    @Test
+    fun normalizeFolderPath_extractsCleanRelativePaths() {
+        assertEquals(
+            "Music/Imagine Dragons",
+            LocalMusicScanner.normalizeFolderPath("Music/Imagine Dragons/", null)
+        )
+        assertEquals(
+            "Recordings",
+            LocalMusicScanner.normalizeFolderPath(null, "/storage/emulated/0/Recordings/11_dec.m4a")
+        )
+        assertEquals(
+            "Download",
+            LocalMusicScanner.normalizeFolderPath("", "/sdcard/Download/track.mp3")
+        )
+    }
+
+    @Test
+    fun trackOverrides_renameTracksAndRegroupIntoUnifiedAlbum() {
+        val raw = listOf(
+            RawScannedTrack(
+                id = 20L,
+                contentUri = "content://media/20",
+                filePath = "/storage/emulated/0/Music/a.mp3",
+                folderPath = "Music",
+                mediaStoreAlbumId = 50L,
+                rawTitle = "11 дек. в 23_49",
+                rawArtist = "<unknown>",
+                rawAlbumArtist = null,
+                rawAlbum = "Recordings",
+                displayName = "a.mp3",
+                durationMs = 120_000L,
+                trackNumber = 1,
+                year = 2026,
+                dateAddedSec = 100L,
+                isImported = false
+            ),
+            RawScannedTrack(
+                id = 21L,
+                contentUri = "content://media/21",
+                filePath = "/storage/emulated/0/Music/b.mp3",
+                folderPath = "Music",
+                mediaStoreAlbumId = 51L,
+                rawTitle = "12 дек. в 00_23",
+                rawArtist = "<unknown>",
+                rawAlbumArtist = null,
+                rawAlbum = "Recordings",
+                displayName = "b.mp3",
+                durationMs = 140_000L,
+                trackNumber = 2,
+                year = 2026,
+                dateAddedSec = 101L,
+                isImported = false
+            )
+        )
+
+        val overrides = mapOf(
+            "content://media/20" to com.kulykp47.m3eplayer.data.db.TrackOverrideEntity(
+                contentUri = "content://media/20",
+                customTitle = "Midnight Demo",
+                customArtist = "My Band",
+                customAlbum = "Studio Sessions",
+                customAlbumArtist = "My Band",
+                updatedAtMs = 1L
+            ),
+            "content://media/21" to com.kulykp47.m3eplayer.data.db.TrackOverrideEntity(
+                contentUri = "content://media/21",
+                customTitle = "Sunrise Demo",
+                customArtist = "My Band",
+                customAlbum = "Studio Sessions",
+                customAlbumArtist = "My Band",
+                updatedAtMs = 1L
+            )
+        )
+
+        val collections = LocalMusicScanner.buildCollectionsFromRaw(raw, overrides)
+
+        assertEquals(1, collections.albums.size)
+        val album = collections.albums.first()
+        assertEquals("Studio Sessions", album.title)
+        assertEquals("My Band", album.artist)
+        assertEquals(2, album.trackCount)
+        assertTrue(album.tracks.all { it.hasCustomMetadata })
+        assertEquals(album.tracks[0].artworkKey, album.tracks[1].artworkKey)
+        assertEquals(album.albumKey, album.tracks[0].artworkKey)
+    }
 }

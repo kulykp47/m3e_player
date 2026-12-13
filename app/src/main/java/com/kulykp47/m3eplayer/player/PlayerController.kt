@@ -97,21 +97,53 @@ class PlayerController(private val context: Context) {
         }
     }
 
+    private var lastAppliedNotificationArtPath: String? = null
+
+    fun syncTracksFromLibrary(updatedTracks: List<Track>) {
+        if (trackQueue.isEmpty() || updatedTracks.isEmpty()) return
+        val byUri = updatedTracks.associateBy { it.contentUri }
+        var changed = false
+        for (i in trackQueue.indices) {
+            val replacement = byUri[trackQueue[i].contentUri]
+            if (replacement != null && replacement != trackQueue[i]) {
+                trackQueue[i] = replacement
+                trackMapById[replacement.id] = replacement
+                changed = true
+            }
+        }
+        if (changed) {
+            lastAppliedNotificationArtPath = null
+            syncStateFromPlayer()
+            refreshCurrentNotificationMetadata()
+        }
+    }
+
     fun updateArtworkSnapshot(artworkMap: Map<String, ResolvedArtwork>) {
         latestArtworkMap = artworkMap
+        refreshCurrentNotificationMetadata()
+    }
+
+    private fun refreshCurrentNotificationMetadata() {
         val current = _playbackState.value.currentTrack ?: return
-        val artPath = artworkMap[current.artworkKey]?.localPath ?: return
+        val artPath = latestArtworkMap[current.artworkKey]?.localPath
         val c = controller ?: return
         val currentIndex = c.currentMediaItemIndex
         if (currentIndex in 0 until c.mediaItemCount) {
             val currentItem = c.getMediaItemAt(currentIndex)
-            if (currentItem.mediaId == current.id.toString() && currentItem.mediaMetadata.artworkData == null) {
+            val meta = currentItem.mediaMetadata
+            val titleChanged = meta.title?.toString() != current.title ||
+                meta.artist?.toString() != current.artist ||
+                meta.albumTitle?.toString() != current.album
+            val artChanged = artPath != null && artPath != lastAppliedNotificationArtPath
+
+            if (currentItem.mediaId == current.id.toString() && (titleChanged || artChanged)) {
                 scope.launch {
-                    val bytes = loadNotificationArtworkBytes(artPath) ?: return@launch
+                    val bytes = artPath?.let { loadNotificationArtworkBytes(it) }
                     val idx = c.currentMediaItemIndex
                     if (idx in 0 until c.mediaItemCount && c.getMediaItemAt(idx).mediaId == current.id.toString()) {
                         val updated = buildMediaItem(current, bytes)
                         c.replaceMediaItem(idx, updated)
+                        lastAppliedNotificationArtPath = artPath
                     }
                 }
             }

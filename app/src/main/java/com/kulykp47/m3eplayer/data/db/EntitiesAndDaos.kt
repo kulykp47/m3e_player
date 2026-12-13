@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.Flow
  * - For tracks belonging to an album, [artworkKey] == albumKey, guaranteeing every song
  *   in the album points to the exact same cover file and extracted dynamic seed color.
  * - For standalone tracks without an album, [artworkKey] == "track:<trackId>".
+ * - When [source] == "USER_CUSTOM", the cover was chosen manually by the user and is preserved
+ *   across automatic refreshes and cache cleanups.
  */
 @Entity(tableName = "artwork_cache")
 data class ArtworkCacheEntity(
@@ -57,6 +59,30 @@ data class ImportedTrackEntity(
     val addedAtMs: Long
 )
 
+/**
+ * Persisted user-edited metadata overrides per track [contentUri].
+ */
+@Entity(tableName = "track_overrides")
+data class TrackOverrideEntity(
+    @PrimaryKey val contentUri: String,
+    val customTitle: String?,
+    val customArtist: String?,
+    val customAlbum: String?,
+    val customAlbumArtist: String?,
+    val updatedAtMs: Long
+)
+
+/**
+ * Persisted SAF folder trees added by the user in Settings for recursive audio import.
+ */
+@Entity(tableName = "imported_folders")
+data class ImportedFolderEntity(
+    @PrimaryKey val treeUri: String,
+    val displayName: String,
+    val enabled: Boolean,
+    val addedAtMs: Long
+)
+
 @Dao
 interface ArtworkCacheDao {
     @Query("SELECT * FROM artwork_cache")
@@ -64,6 +90,9 @@ interface ArtworkCacheDao {
 
     @Query("SELECT * FROM artwork_cache WHERE artworkKey = :key LIMIT 1")
     suspend fun getByKey(key: String): ArtworkCacheEntity?
+
+    @Query("SELECT localPath FROM artwork_cache WHERE source != 'USER_CUSTOM' AND localPath IS NOT NULL")
+    suspend fun getAutoCachedLocalPaths(): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: ArtworkCacheEntity)
@@ -73,6 +102,9 @@ interface ArtworkCacheDao {
 
     @Query("DELETE FROM artwork_cache WHERE artworkKey = :key")
     suspend fun deleteByKey(key: String)
+
+    @Query("DELETE FROM artwork_cache WHERE source != 'USER_CUSTOM'")
+    suspend fun deleteNonCustom()
 
     @Query("DELETE FROM artwork_cache")
     suspend fun clearAll()
@@ -124,4 +156,40 @@ interface ImportedTrackDao {
 
     @Query("DELETE FROM imported_tracks WHERE uriString = :uri")
     suspend fun deleteByUri(uri: String)
+}
+
+@Dao
+interface TrackOverrideDao {
+    @Query("SELECT * FROM track_overrides")
+    suspend fun getAll(): List<TrackOverrideEntity>
+
+    @Query("SELECT * FROM track_overrides WHERE contentUri = :uri LIMIT 1")
+    suspend fun getByUri(uri: String): TrackOverrideEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: TrackOverrideEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<TrackOverrideEntity>)
+
+    @Query("DELETE FROM track_overrides WHERE contentUri = :uri")
+    suspend fun deleteByUri(uri: String)
+}
+
+@Dao
+interface ImportedFolderDao {
+    @Query("SELECT * FROM imported_folders ORDER BY addedAtMs DESC")
+    fun observeAll(): Flow<List<ImportedFolderEntity>>
+
+    @Query("SELECT * FROM imported_folders ORDER BY addedAtMs DESC")
+    suspend fun getAll(): List<ImportedFolderEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: ImportedFolderEntity)
+
+    @Query("UPDATE imported_folders SET enabled = :enabled WHERE treeUri = :treeUri")
+    suspend fun setEnabled(treeUri: String, enabled: Boolean)
+
+    @Query("DELETE FROM imported_folders WHERE treeUri = :treeUri")
+    suspend fun deleteByUri(treeUri: String)
 }

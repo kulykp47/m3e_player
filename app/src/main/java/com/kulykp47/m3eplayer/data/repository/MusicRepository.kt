@@ -1,18 +1,24 @@
 package com.kulykp47.m3eplayer.data.repository
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import com.kulykp47.m3eplayer.data.db.AppDatabase
 import com.kulykp47.m3eplayer.data.db.ArtistImageCacheEntity
 import com.kulykp47.m3eplayer.data.db.ArtworkCacheEntity
+import com.kulykp47.m3eplayer.data.db.ImportedFolderEntity
 import com.kulykp47.m3eplayer.data.db.LyricsCacheEntity
+import com.kulykp47.m3eplayer.data.db.TrackOverrideEntity
 import com.kulykp47.m3eplayer.data.local.LocalMusicScanner
 import com.kulykp47.m3eplayer.data.local.MetadataNormalizer
 import com.kulykp47.m3eplayer.data.model.Album
 import com.kulykp47.m3eplayer.data.model.Artist
+import com.kulykp47.m3eplayer.data.model.AudioFolder
 import com.kulykp47.m3eplayer.data.model.LyricsData
 import com.kulykp47.m3eplayer.data.model.LyricsStatus
 import com.kulykp47.m3eplayer.data.model.Track
+import com.kulykp47.m3eplayer.data.model.UserSettings
 import com.kulykp47.m3eplayer.data.remote.MetadataApiClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +35,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -38,10 +45,12 @@ data class ResolvedArtwork(
     val localPath: String?,
     val seedColorArgb: Int?,
     val source: String
-)
+) {
+    val isUserCustom: Boolean get() = source == MusicRepository.SOURCE_USER_CUSTOM
+}
 
 /**
- * Coordinates local audio library scanning, Album/Artist collections,
+ * Coordinates local audio library scanning, folder selection, manual track/album/cover editing,
  * unified album artwork resolution (single cover per albumKey across all tracks in the album),
  * artist portrait fetching, and synchronized lyrics retrieval + caching.
  */
@@ -72,14 +81,12 @@ class MusicRepository(
     private val _artists = MutableStateFlow<List<Artist>>(emptyList())
     val artists: StateFlow<List<Artist>> = _artists.asStateFlow()
 
+    private val _folders = MutableStateFlow<List<AudioFolder>>(emptyList())
+    val folders: StateFlow<List<AudioFolder>> = _folders.asStateFlow()
+
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
 
-    /**
-     * Live map of `artworkKey -> ResolvedArtwork`.
-     * Because all tracks in an album share the exact same `artworkKey = albumKey`,
-     * updating an album's cover updates every track in that album atomically.
-     */
     val artworkMapFlow: Flow<Map<String, ResolvedArtwork>> =
         database.artworkCacheDao().observeAll().map { entities ->
             entities.associate { entity ->
@@ -104,16 +111,25 @@ class MusicRepository(
     val resolvedArtworkCountFlow: Flow<Int> = database.artworkCacheDao().observeResolvedCount()
     val resolvedLyricsCountFlow: Flow<Int> = database.lyricsCacheDao().observeResolvedCount()
 
-    suspend fun refreshLibrary(autoFetchMetadata: Boolean) {
+    suspend fun refreshLibrary(settings: UserSettings) {
         _isScanning.value = true
         try {
-            val imported = database.importedTrackDao().getAll()
-            val collections = scanner.scanLibrary(imported)
+            val importedTracks = database.importedTrackDao().getAll()
+            val importedFolders = database.importedFolderDao().getAll()
+            val overrides = database.trackOverrideDao().getAll()
+            val collections = scanner.scanLibrary(
+                importedTracks = importedTracks,
+                importedFolders = importedFolders,
+                overrides = overrides,
+                folderFilterEnabled = settings.folderFilterEnabled,
+                selectedFolders = settings.selectedFolders
+            )
             _tracks.value = collections.tracks
             _albums.value = collections.albums
             _artists.value = collections.artists
+            _folders.value = collections.folders
 
-            if (autoFetchMetadata) {
+            if (settings.autoFetchMetadata) {
                 startBackgroundPrefetch(collections.albums, collections.tracks, collections.artists)
             }
         } finally {
@@ -121,7 +137,7 @@ class MusicRepository(
         }
     }
 
-    suspend fun importAudioUris(uris: List<Uri>, autoFetchMetadata: Boolean): Int {
+    suspend fun importAudioUris(uris: List<Uri>, settings: UserSettings): Int {
         var added = 0
         for (uri in uris) {
             val metadata = scanner.readImportedAudioMetadata(uri)
@@ -131,16 +147,193 @@ class MusicRepository(
             }
         }
         if (added > 0) {
-            refreshLibrary(autoFetchMetadata)
+            refreshLibrary(settings)
         }
         return added
     }
 
+    // ---- Folder Import Management ----
+
+    suspend fun addSafFolder(treeUri: Uri, settings: UserSettings): String {
+        val displayName = scanner.resolveFolderDisplayName(treeUri)
+        database.importedFolderDao().upsert(
+            ImportedFolderEntity(
+                treeUri = treeUri.toString(),
+                displayName = displayName,
+                enabled = true,
+                addedAtMs = System.currentTimeMillis()
+            )
+        )
+        refreshLibrary(settings)
+        return displayName
+    }
+
+    suspend fun setSafFolderEnabled(treeUri: String, enabled: Boolean, settings: UserSettings) {
+        database.importedFolderDao().setEnabled(treeUri, enabled)
+        refreshLibrary(settings)
+    }
+
+    suspend fun removeSafFolder(treeUri: String, settings: UserSettings) {
+        database.importedFolderDao().deleteByUri(treeUri)
+        refreshLibrary(settings)
+    }
+
+    // ---- Manual Track, Album & Cover Editing ----
+
     /**
-     * Ensures artwork is resolved for [track].
-     * If [track] belongs to an album, this ALWAYS resolves and caches ONE unified album cover
-     * under `track.albumKey` so every track in the album shares the exact same artwork.
+     * Saves user-edited title, artist, album, and optional custom cover image for [track].
+     * If the track belongs to an album, any chosen custom cover applies to the ENTIRE album.
      */
+    suspend fun updateTrackMetadata(
+        track: Track,
+        newTitle: String,
+        newArtist: String,
+        newAlbum: String,
+        newCoverUri: Uri?,
+        resetCoverToAuto: Boolean,
+        settings: UserSettings
+    ): Track? = withContext(Dispatchers.IO) {
+        val trimmedTitle = newTitle.trim().ifBlank { track.title }
+        val trimmedArtist = newArtist.trim().ifBlank { track.artist }
+        val trimmedAlbum = newAlbum.trim()
+        val albumValue = if (trimmedAlbum.equals("Сингл", ignoreCase = true)) "" else trimmedAlbum
+
+        val effectiveAlbumArtist = if (MetadataNormalizer.isRealAlbumName(albumValue)) {
+            MetadataNormalizer.extractPrimaryArtist(trimmedArtist)
+        } else {
+            null
+        }
+
+        database.trackOverrideDao().upsert(
+            TrackOverrideEntity(
+                contentUri = track.contentUri,
+                customTitle = trimmedTitle,
+                customArtist = trimmedArtist,
+                customAlbum = albumValue,
+                customAlbumArtist = effectiveAlbumArtist,
+                updatedAtMs = System.currentTimeMillis()
+            )
+        )
+
+        val newAlbumKey = MetadataNormalizer.buildAlbumKey(albumValue, effectiveAlbumArtist, trimmedArtist)
+        val newArtworkKey = MetadataNormalizer.buildArtworkKey(newAlbumKey, track.id)
+
+        if (resetCoverToAuto) {
+            deleteArtworkEntry(newArtworkKey)
+            if (newArtworkKey != track.artworkKey) {
+                deleteArtworkEntry(track.artworkKey)
+            }
+        } else if (newCoverUri != null) {
+            saveCustomArtworkFromUri(newArtworkKey, newCoverUri)
+        } else if (newArtworkKey != track.artworkKey && database.artworkCacheDao().getByKey(newArtworkKey) == null) {
+            // Preserve previous cover if track moved to a brand new albumKey without an existing cover
+            copyArtworkIfPresent(fromKey = track.artworkKey, toKey = newArtworkKey)
+        }
+
+        refreshLibrary(settings)
+        val updated = _tracks.value.firstOrNull { it.contentUri == track.contentUri }
+        if (updated != null && resetCoverToAuto) {
+            ensureArtworkForTrack(updated, allowNetwork = true, forceOnline = true)
+        }
+        updated
+    }
+
+    /**
+     * Resets manual metadata overrides for [track] back to original file tags.
+     */
+    suspend fun resetTrackMetadata(track: Track, settings: UserSettings): Track? = withContext(Dispatchers.IO) {
+        database.trackOverrideDao().deleteByUri(track.contentUri)
+        refreshLibrary(settings)
+        _tracks.value.firstOrNull { it.contentUri == track.contentUri }
+    }
+
+    /**
+     * Saves user-edited album title, album artist, and optional custom unified album cover
+     * for EVERY track in [album]. Returns the resulting [Album.albumKey].
+     */
+    suspend fun updateAlbumMetadata(
+        album: Album,
+        newTitle: String,
+        newArtist: String,
+        newCoverUri: Uri?,
+        resetCoverToAuto: Boolean,
+        settings: UserSettings
+    ): String? = withContext(Dispatchers.IO) {
+        val trimmedTitle = newTitle.trim().ifBlank { album.title }
+        val trimmedArtist = newArtist.trim().ifBlank { album.artist }
+        val now = System.currentTimeMillis()
+
+        val oldArtistNorm = MetadataNormalizer.normalizeKey(album.artist)
+
+        val overrides = album.tracks.map { track ->
+            val existing = database.trackOverrideDao().getByUri(track.contentUri)
+            val trackArtistNorm = MetadataNormalizer.normalizeKey(MetadataNormalizer.extractPrimaryArtist(track.artist))
+            val shouldUpdateTrackArtist = trackArtistNorm == oldArtistNorm ||
+                track.artist.equals("Неизвестный исполнитель", ignoreCase = true)
+
+            TrackOverrideEntity(
+                contentUri = track.contentUri,
+                customTitle = existing?.customTitle ?: track.title,
+                customArtist = if (shouldUpdateTrackArtist) trimmedArtist else (existing?.customArtist ?: track.artist),
+                customAlbum = trimmedTitle,
+                customAlbumArtist = trimmedArtist,
+                updatedAtMs = now
+            )
+        }
+        database.trackOverrideDao().upsertAll(overrides)
+
+        val newAlbumKey = MetadataNormalizer.buildAlbumKey(trimmedTitle, trimmedArtist, trimmedArtist)
+        if (newAlbumKey != null) {
+            if (resetCoverToAuto) {
+                deleteArtworkEntry(newAlbumKey)
+                if (newAlbumKey != album.albumKey) {
+                    deleteArtworkEntry(album.albumKey)
+                }
+            } else if (newCoverUri != null) {
+                saveCustomArtworkFromUri(newAlbumKey, newCoverUri)
+            } else if (newAlbumKey != album.albumKey) {
+                // Migrate the unified cover to the renamed albumKey so cover isn't lost on rename
+                copyArtworkIfPresent(fromKey = album.albumKey, toKey = newAlbumKey)
+            }
+        }
+
+        refreshLibrary(settings)
+        if (newAlbumKey != null && resetCoverToAuto) {
+            _albums.value.firstOrNull { it.albumKey == newAlbumKey }?.let { refreshedAlbum ->
+                ensureArtworkForAlbum(refreshedAlbum, allowNetwork = true, forceOnline = true)
+            }
+        }
+        newAlbumKey
+    }
+
+    /**
+     * Decodes a user-selected image URI, scales safely to max 1024px JPEG, extracts its
+     * Material 3 dynamic seed color, and saves it under [artworkKey] as [SOURCE_USER_CUSTOM].
+     */
+    suspend fun saveCustomArtworkFromUri(artworkKey: String, imageUri: Uri): ResolvedArtwork? =
+        withContext(Dispatchers.IO) {
+            val mutex = artworkMutexes.computeIfAbsent(artworkKey) { Mutex() }
+            mutex.withLock {
+                val jpegBytes = decodeAndCompressImageUri(imageUri, maxDimension = 1024)
+                    ?: return@withContext null
+                val previousPath = database.artworkCacheDao().getByKey(artworkKey)?.localPath
+                val targetFile = File(artworkDir, "${sha256Hex(artworkKey)}_${System.currentTimeMillis()}.jpg")
+                if (!writeBytesAtomically(targetFile, jpegBytes)) return@withContext null
+                val resolved = saveResolvedArtwork(
+                    artworkKey,
+                    targetFile,
+                    remoteUrl = null,
+                    source = SOURCE_USER_CUSTOM
+                )
+                if (previousPath != null && previousPath != targetFile.absolutePath) {
+                    runCatching { File(previousPath).delete() }
+                }
+                resolved
+            }
+        }
+
+    // ---- Artwork & Lyrics Auto-Resolution ----
+
     suspend fun ensureArtworkForTrack(
         track: Track,
         allowNetwork: Boolean = true,
@@ -154,9 +347,6 @@ class MusicRepository(
         }
     }
 
-    /**
-     * Resolves and caches a single unified cover image for all tracks in [album].
-     */
     suspend fun ensureArtworkForAlbum(
         album: Album,
         allowNetwork: Boolean = true,
@@ -172,7 +362,6 @@ class MusicRepository(
 
             val targetFile = File(artworkDir, "${sha256Hex(key)}.jpg")
 
-            // Inspect embedded covers across tracks in the album (up to first 4 tracks)
             val embeddedSamples = if (!forceOnline) {
                 album.tracks.take(4).mapNotNull { t ->
                     scanner.extractEmbeddedArtwork(t.contentUri)?.let { bytes ->
@@ -185,7 +374,6 @@ class MusicRepository(
 
             val distinctEmbeddedHashes = embeddedSamples.map { it.second }.distinct()
 
-            // Case 1: Consistent embedded artwork exists for this album -> unify under albumKey
             if (!forceOnline && embeddedSamples.isNotEmpty() && distinctEmbeddedHashes.size == 1) {
                 val bytes = embeddedSamples.first().first
                 if (writeBytesAtomically(targetFile, bytes)) {
@@ -193,8 +381,6 @@ class MusicRepository(
                 }
             }
 
-            // Case 2: No embedded art, conflicting single covers across album tracks, or forced online refresh ->
-            // fetch ONE canonical album cover online and apply it to the entire album!
             if (allowNetwork) {
                 val remote = apiClient.fetchAlbumArtwork(
                     albumTitle = album.title,
@@ -206,7 +392,6 @@ class MusicRepository(
                 }
             }
 
-            // Case 3: Online missed/offline, but at least one track had embedded art -> unify album to it
             if (embeddedSamples.isNotEmpty()) {
                 val bytes = embeddedSamples.first().first
                 if (writeBytesAtomically(targetFile, bytes)) {
@@ -214,7 +399,6 @@ class MusicRepository(
                 }
             }
 
-            // Case 4: Cover truly not found -> persist NOT_FOUND so theme falls back to default colors
             if (forceOnline) {
                 targetFile.delete()
             }
@@ -246,7 +430,6 @@ class MusicRepository(
 
             val targetFile = File(artworkDir, "${sha256Hex(key)}.jpg")
 
-            // 1. Check embedded picture if not forcing online refresh
             if (!forceOnline) {
                 val embedded = scanner.extractEmbeddedArtwork(track.contentUri)
                 if (embedded != null && writeBytesAtomically(targetFile, embedded)) {
@@ -254,7 +437,6 @@ class MusicRepository(
                 }
             }
 
-            // 2. Fetch online by track title and artist
             if (allowNetwork) {
                 val remote = apiClient.fetchTrackArtwork(track.title, track.artist)
                 if (remote != null && apiClient.downloadImageToFile(remote.imageUrl, targetFile)) {
@@ -262,7 +444,6 @@ class MusicRepository(
                 }
             }
 
-            // 3. Fallback to embedded if forceOnline missed
             if (forceOnline) {
                 val embedded = scanner.extractEmbeddedArtwork(track.contentUri)
                 if (embedded != null && writeBytesAtomically(targetFile, embedded)) {
@@ -324,10 +505,6 @@ class MusicRepository(
         }
     }
 
-    /**
-     * Resolves synchronized LRC or plain lyrics for [track] using local `.lrc`, cache,
-     * LRCLIB, and Lyrics.ovh fallback.
-     */
     suspend fun getLyricsForTrack(
         track: Track,
         allowNetwork: Boolean = true,
@@ -349,7 +526,6 @@ class MusicRepository(
                 }
             }
 
-            // 1. Check local sidecar `.lrc` file if available
             if (!forceRefresh) {
                 val localLrc = scanner.readLocalSidecarLrc(track.filePath)
                 if (!localLrc.isNullOrBlank()) {
@@ -366,7 +542,6 @@ class MusicRepository(
                 }
             }
 
-            // 2. Fetch from LRCLIB / Lyrics.ovh
             if (allowNetwork) {
                 val remote = apiClient.fetchLyrics(
                     title = track.title,
@@ -405,12 +580,16 @@ class MusicRepository(
         }
     }
 
+    /**
+     * Clears auto-fetched covers and lyrics cache while preserving manually chosen user covers.
+     */
     suspend fun clearMetadataCache() = withContext(Dispatchers.IO) {
         prefetchJob?.cancel()
-        database.artworkCacheDao().clearAll()
+        val autoPaths = database.artworkCacheDao().getAutoCachedLocalPaths()
+        database.artworkCacheDao().deleteNonCustom()
         database.lyricsCacheDao().clearAll()
         database.artistImageCacheDao().clearAll()
-        artworkDir.listFiles()?.forEach { it.delete() }
+        autoPaths.forEach { runCatching { File(it).delete() } }
         artistImgDir.listFiles()?.forEach { it.delete() }
     }
 
@@ -421,7 +600,6 @@ class MusicRepository(
     ) {
         prefetchJob?.cancel()
         prefetchJob = repoScope.launch {
-            // 1. Resolve ONE unified cover per album first
             for (album in albums) {
                 launch {
                     prefetchSemaphore.withPermit {
@@ -429,7 +607,6 @@ class MusicRepository(
                     }
                 }
             }
-            // 2. Resolve covers for standalone tracks (not in any album)
             for (track in tracks.filter { !it.hasRealAlbum }) {
                 launch {
                     prefetchSemaphore.withPermit {
@@ -437,7 +614,6 @@ class MusicRepository(
                     }
                 }
             }
-            // 3. Resolve artist portraits
             for (artist in artists) {
                 launch {
                     prefetchSemaphore.withPermit {
@@ -491,6 +667,70 @@ class MusicRepository(
         )
     }
 
+    private suspend fun copyArtworkIfPresent(fromKey: String, toKey: String) {
+        val existing = database.artworkCacheDao().getByKey(fromKey) ?: return
+        val srcPath = existing.localPath ?: return
+        val srcFile = File(srcPath)
+        if (!srcFile.exists()) return
+        val dstFile = File(artworkDir, "${sha256Hex(toKey)}.jpg")
+        if (writeBytesAtomically(dstFile, srcFile.readBytes())) {
+            database.artworkCacheDao().upsert(
+                existing.copy(
+                    artworkKey = toKey,
+                    localPath = dstFile.absolutePath,
+                    updatedAtMs = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    private suspend fun deleteArtworkEntry(key: String) {
+        val existing = database.artworkCacheDao().getByKey(key)
+        existing?.localPath?.let { runCatching { File(it).delete() } }
+        database.artworkCacheDao().deleteByKey(key)
+    }
+
+    private fun decodeAndCompressImageUri(uri: Uri, maxDimension: Int): ByteArray? {
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+
+            var sampleSize = 1
+            while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > maxDimension * 2) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOpts)
+            } ?: return@runCatching null
+
+            val finalBitmap = if (maxOf(decoded.width, decoded.height) > maxDimension) {
+                val scale = maxDimension.toFloat() / maxOf(decoded.width, decoded.height).toFloat()
+                val scaled = Bitmap.createScaledBitmap(
+                    decoded,
+                    (decoded.width * scale).toInt().coerceAtLeast(1),
+                    (decoded.height * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+                if (scaled !== decoded) decoded.recycle()
+                scaled
+            } else {
+                decoded
+            }
+
+            try {
+                val out = ByteArrayOutputStream()
+                finalBitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
+                out.toByteArray()
+            } finally {
+                finalBitmap.recycle()
+            }
+        }.getOrNull()
+    }
+
     private fun buildLyricsKey(track: Track): String {
         val artist = MetadataNormalizer.normalizeKey(MetadataNormalizer.extractPrimaryArtist(track.artist))
         val title = MetadataNormalizer.normalizeKey(MetadataNormalizer.cleanForSearch(track.title))
@@ -527,7 +767,8 @@ class MusicRepository(
     }
 
     companion object {
-        private const val NOT_FOUND_TTL_MS = 12L * 60L * 60L * 1000L // 12 hours
-        private const val LYRICS_NOT_FOUND_TTL_MS = 6L * 60L * 60L * 1000L // 6 hours
+        const val SOURCE_USER_CUSTOM = "USER_CUSTOM"
+        private const val NOT_FOUND_TTL_MS = 12L * 60L * 60L * 1000L
+        private const val LYRICS_NOT_FOUND_TTL_MS = 6L * 60L * 60L * 1000L
     }
 }

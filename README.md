@@ -21,8 +21,10 @@
   - **Единая обложка на альбом** — все песни одного альбома используют один ключ обложки (`artworkKey == albumKey`), поэтому ко всем трекам альбома применяется одна и та же обложка.
   - Поиск обложек по названию и исполнителю (iTunes Search API → Deezer API → MusicBrainz / Cover Art Archive) и портретов артистов с кэшированием в Room.
   - Поиск синхронизированных LRC-текстов (LRCLIB + локальные `.lrc` + резервный Lyrics.ovh) с автопрокруткой, подсветкой активной строки и перемоткой по нажатию на строку.
-- **Коллекции и воспроизведение**:
-  - Автоматические коллекции **Альбомы** и **Артисты** с фильтрацией служебных папок (`Download`, `Music` и др.), плюс импорт отдельных аудиофайлов через системный проводник.
+- **Коллекции, папки и ручное редактирование**:
+  - Автоматические коллекции **Альбомы** и **Артисты** с фильтрацией служебных папок (`Download`, `Music` и др.).
+  - Выбор папок для импорта музыки в настройках (галочки по найденным папкам устройства + добавление произвольных папок через системный выбор папок SAF и импорт отдельных аудиофайлов).
+  - Ручное редактирование названий песен, исполнителей, альбомов и выбор собственных обложек из галереи (с автоматическим применением единой обложки ко всему альбому и обновлением динамической палитры).
   - Фоновое воспроизведение на базе Media3 `ExoPlayer` и `MediaSessionService`, очередь воспроизведения, перемешивание/повтор и обложка на экране блокировки.
 
 ---
@@ -42,8 +44,10 @@
   - **Unified Album Artwork** — every track belonging to the same album shares a single `artworkKey == albumKey`, guaranteeing the exact same album cover across all songs in that album.
   - Automatic cover art lookup by title & artist (iTunes Search API → Deezer API → MusicBrainz / Cover Art Archive) plus artist portraits, cached locally with Room.
   - Automatic time-synced LRC lyrics via LRCLIB (plus local `.lrc` sidecars and Lyrics.ovh fallback) with live auto-scrolling, highlighted active line, and tap-to-seek.
-- **Collections & Background Playback**:
-  - Automatically organizes local audio into **Albums** and **Artists** collections while filtering out generic OS folders (`Download`, `Music`, etc.), plus manual audio file import via SAF.
+- **Collections, Folder Selection & Manual Editing**:
+  - Automatically organizes local audio into **Albums** and **Artists** collections while filtering out generic OS folders (`Download`, `Music`, etc.).
+  - Configurable music import folders in Settings (per-folder checkboxes for MediaStore folders + custom folder picker via SAF `OpenDocumentTree` and individual file import).
+  - Manual editing of track titles, artists, album names, and custom cover art from gallery (automatically applying album covers across all songs in an album and refreshing dynamic colors).
   - Background playback via Media3 `ExoPlayer` & `MediaSessionService`, live queue management, shuffle/repeat modes, and lockscreen artwork controls.
 
 ---

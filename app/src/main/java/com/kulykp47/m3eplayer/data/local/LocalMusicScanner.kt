@@ -5,11 +5,15 @@ import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import com.kulykp47.m3eplayer.data.db.ImportedFolderEntity
 import com.kulykp47.m3eplayer.data.db.ImportedTrackEntity
+import com.kulykp47.m3eplayer.data.db.TrackOverrideEntity
 import com.kulykp47.m3eplayer.data.model.Album
 import com.kulykp47.m3eplayer.data.model.Artist
+import com.kulykp47.m3eplayer.data.model.AudioFolder
 import com.kulykp47.m3eplayer.data.model.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,13 +23,15 @@ import java.util.Locale
 data class LibraryCollections(
     val tracks: List<Track>,
     val albums: List<Album>,
-    val artists: List<Artist>
+    val artists: List<Artist>,
+    val folders: List<AudioFolder> = emptyList()
 )
 
 internal data class RawScannedTrack(
     val id: Long,
     val contentUri: String,
     val filePath: String?,
+    val folderPath: String = "",
     val mediaStoreAlbumId: Long?,
     val rawTitle: String?,
     val rawArtist: String?,
@@ -40,44 +46,116 @@ internal data class RawScannedTrack(
 )
 
 /**
- * Scans device local music via Android MediaStore plus user-imported SAF files,
- * builds Artist and Album collections, and reads embedded artwork or local .lrc files.
+ * Scans device local music via Android MediaStore, SAF imported audio files, and SAF folder trees,
+ * discovers selectable audio folders, applies user metadata overrides, and builds Artist/Album collections.
  */
 class LocalMusicScanner(private val context: Context) {
 
-    suspend fun scanLibrary(importedTracks: List<ImportedTrackEntity>): LibraryCollections =
-        withContext(Dispatchers.IO) {
-            val rawList = mutableListOf<RawScannedTrack>()
+    suspend fun scanLibrary(
+        importedTracks: List<ImportedTrackEntity>,
+        importedFolders: List<ImportedFolderEntity>,
+        overrides: List<TrackOverrideEntity>,
+        folderFilterEnabled: Boolean,
+        selectedFolders: Set<String>
+    ): LibraryCollections = withContext(Dispatchers.IO) {
+        val mediaStoreRaw = queryMediaStore()
 
-            // 1. Scan MediaStore audio library
-            rawList += queryMediaStore()
+        // 1. Discover ALL MediaStore folders BEFORE applying the folder filter so Settings
+        // always lets the user check/uncheck every audio folder on the phone.
+        val mediaStoreFolders = mediaStoreRaw
+            .groupBy { it.folderPath.ifBlank { "Внутренняя память" } }
+            .map { (path, list) ->
+                val parts = path.split('/').filter { it.isNotBlank() }
+                val leaf = parts.lastOrNull() ?: path
+                val parent = if (parts.size > 1) parts.dropLast(1).joinToString("/") else "Внутренняя память"
+                AudioFolder(
+                    folderPath = path,
+                    displayName = leaf,
+                    parentPath = parent,
+                    trackCount = list.size,
+                    isSafTree = false,
+                    treeUri = null,
+                    isEnabled = !folderFilterEnabled || path in selectedFolders
+                )
+            }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.folderPath })
 
-            // 2. Append SAF imported tracks not already present by URI
-            val seenUris = rawList.mapTo(HashSet()) { it.contentUri }
-            for (imp in importedTracks) {
-                if (imp.uriString !in seenUris) {
-                    val syntheticId = -(imp.uriString.hashCode().toLong() and 0x7FFFFFFFL).coerceAtLeast(1L)
-                    rawList += RawScannedTrack(
-                        id = syntheticId,
-                        contentUri = imp.uriString,
-                        filePath = null,
-                        mediaStoreAlbumId = null,
-                        rawTitle = imp.title,
-                        rawArtist = imp.artist,
-                        rawAlbumArtist = imp.albumArtist,
-                        rawAlbum = imp.album,
-                        displayName = imp.title,
-                        durationMs = imp.durationMs,
-                        trackNumber = imp.trackNumber,
-                        year = imp.year,
-                        dateAddedSec = imp.addedAtMs / 1000L,
-                        isImported = true
-                    )
+        // 2. Apply MediaStore folder filter
+        val filteredMediaStore = if (folderFilterEnabled) {
+            mediaStoreRaw.filter { raw ->
+                val normalizedFolder = raw.folderPath.ifBlank { "Внутренняя память" }
+                normalizedFolder in selectedFolders
+            }
+        } else {
+            mediaStoreRaw
+        }
+
+        val combinedRaw = mutableListOf<RawScannedTrack>()
+        combinedRaw += filteredMediaStore
+
+        val seenUris = combinedRaw.mapTo(HashSet()) { it.contentUri }
+        val seenFileNamesAndDurations = combinedRaw.mapTo(HashSet()) {
+            "${it.displayName.orEmpty().lowercase(Locale.ROOT)}::${it.durationMs / 1000L}"
+        }
+
+        // 3. Scan SAF folder trees added by the user in Settings
+        val safFoldersSummary = mutableListOf<AudioFolder>()
+        for (folderEntity in importedFolders) {
+            val scannedFromTree = if (folderEntity.enabled) {
+                scanSafFolderTree(Uri.parse(folderEntity.treeUri), folderEntity.displayName)
+            } else {
+                emptyList()
+            }
+            var addedCount = 0
+            for (item in scannedFromTree) {
+                val dedupSig = "${item.displayName.orEmpty().lowercase(Locale.ROOT)}::${item.durationMs / 1000L}"
+                if (item.contentUri !in seenUris && dedupSig !in seenFileNamesAndDurations) {
+                    seenUris += item.contentUri
+                    seenFileNamesAndDurations += dedupSig
+                    combinedRaw += item
+                    addedCount++
                 }
             }
-
-            buildCollectionsFromRaw(rawList)
+            safFoldersSummary += AudioFolder(
+                folderPath = "saf:${folderEntity.treeUri}",
+                displayName = folderEntity.displayName,
+                parentPath = "Добавленная папка",
+                trackCount = if (folderEntity.enabled) scannedFromTree.size else 0,
+                isSafTree = true,
+                treeUri = folderEntity.treeUri,
+                isEnabled = folderEntity.enabled
+            )
         }
+
+        // 4. Append individually imported SAF tracks
+        for (imp in importedTracks) {
+            if (imp.uriString !in seenUris) {
+                seenUris += imp.uriString
+                val syntheticId = syntheticIdForUri(imp.uriString)
+                combinedRaw += RawScannedTrack(
+                    id = syntheticId,
+                    contentUri = imp.uriString,
+                    filePath = null,
+                    folderPath = "Импортированные файлы",
+                    mediaStoreAlbumId = null,
+                    rawTitle = imp.title,
+                    rawArtist = imp.artist,
+                    rawAlbumArtist = imp.albumArtist,
+                    rawAlbum = imp.album,
+                    displayName = imp.title,
+                    durationMs = imp.durationMs,
+                    trackNumber = imp.trackNumber,
+                    year = imp.year,
+                    dateAddedSec = imp.addedAtMs / 1000L,
+                    isImported = true
+                )
+            }
+        }
+
+        val overridesByUri = overrides.associateBy { it.contentUri }
+        val built = buildCollectionsFromRaw(combinedRaw, overridesByUri)
+        built.copy(folders = safFoldersSummary + mediaStoreFolders)
+    }
 
     /**
      * Reads metadata from a user-selected SAF audio [uri] via [MediaMetadataRetriever].
@@ -118,6 +196,19 @@ class LocalMusicScanner(private val context: Context) {
     }
 
     /**
+     * Resolves a human-readable display name for a SAF [treeUri] returned by OpenDocumentTree.
+     */
+    fun resolveFolderDisplayName(treeUri: Uri): String {
+        val docId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+        if (!docId.isNullOrBlank()) {
+            val afterColon = docId.substringAfter(':', docId).trim('/')
+            if (afterColon.isNotBlank()) return afterColon
+        }
+        return treeUri.lastPathSegment?.substringAfter(':')?.trim('/')?.ifBlank { "Выбранная папка" }
+            ?: "Выбранная папка"
+    }
+
+    /**
      * Extracts embedded ID3/Vorbis/MP4 cover art bytes from an audio file URI, if present.
      */
     suspend fun extractEmbeddedArtwork(contentUri: String): ByteArray? = withContext(Dispatchers.IO) {
@@ -149,6 +240,98 @@ class LocalMusicScanner(private val context: Context) {
         }.getOrNull()
     }
 
+    private fun scanSafFolderTree(treeUri: Uri, folderDisplayName: String): List<RawScannedTrack> {
+        val results = mutableListOf<RawScannedTrack>()
+        val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return results
+        val visited = HashSet<String>()
+
+        fun traverse(parentDocId: String, depth: Int) {
+            if (depth > 6 || !visited.add(parentDocId)) return
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+            val projection = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            )
+
+            runCatching {
+                context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                    val idIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    val nameIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+
+                    while (cursor.moveToNext()) {
+                        val docId = if (idIdx >= 0) cursor.getString(idIdx) else continue
+                        val name = if (nameIdx >= 0) cursor.getString(nameIdx).orEmpty() else ""
+                        val mime = if (mimeIdx >= 0) cursor.getString(mimeIdx).orEmpty() else ""
+
+                        if (name.startsWith(".")) continue
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            traverse(docId, depth + 1)
+                        } else if (isSupportedAudioDocument(mime, name)) {
+                            val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                            readSafDocumentTrack(docUri, name, folderDisplayName)?.let { results += it }
+                        }
+                    }
+                }
+            }
+        }
+
+        traverse(rootDocId, 0)
+        return results
+    }
+
+    private fun readSafDocumentTrack(
+        docUri: Uri,
+        displayName: String,
+        folderDisplayName: String
+    ): RawScannedTrack? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, docUri)
+            val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+            if (durationMs < 5_000L) return null
+
+            val rawTitle = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+            val rawArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            val rawAlbumArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)
+            val rawAlbum = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+            val trackNumRaw = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
+            val trackNumber = trackNumRaw?.substringBefore('/')?.trim()?.toIntOrNull() ?: 0
+            val year = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)
+                ?.take(4)?.toIntOrNull() ?: 0
+
+            RawScannedTrack(
+                id = syntheticIdForUri(docUri.toString()),
+                contentUri = docUri.toString(),
+                filePath = null,
+                folderPath = folderDisplayName,
+                mediaStoreAlbumId = null,
+                rawTitle = rawTitle,
+                rawArtist = rawArtist,
+                rawAlbumArtist = rawAlbumArtist,
+                rawAlbum = rawAlbum,
+                displayName = displayName,
+                durationMs = durationMs,
+                trackNumber = trackNumber,
+                year = year,
+                dateAddedSec = System.currentTimeMillis() / 1000L,
+                isImported = true
+            )
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private fun isSupportedAudioDocument(mimeType: String, displayName: String): Boolean {
+        if (mimeType.startsWith("audio/", ignoreCase = true)) return true
+        val lower = displayName.lowercase(Locale.ROOT)
+        return AUDIO_EXTENSIONS.any { lower.endsWith(it) }
+    }
+
     private fun queryDisplayName(uri: Uri): String? {
         return runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -171,6 +354,9 @@ class LocalMusicScanner(private val context: Context) {
             add(MediaStore.Audio.Media.ARTIST)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 add(MediaStore.Audio.Media.ALBUM_ARTIST)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(MediaStore.Audio.Media.RELATIVE_PATH)
             }
             add(MediaStore.Audio.Media.ALBUM)
             add(MediaStore.Audio.Media.ALBUM_ID)
@@ -195,6 +381,9 @@ class LocalMusicScanner(private val context: Context) {
                 val albumArtistCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ARTIST)
                 } else -1
+                val relPathCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
+                } else -1
                 val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                 val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
@@ -212,13 +401,16 @@ class LocalMusicScanner(private val context: Context) {
                     val id = cursor.getLong(idCol)
                     val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
                     val rawTrackNum = cursor.getInt(trackCol)
-                    // MediaStore encodes disc*1000 + trackNumber (e.g., 1003 for disc 1 track 3)
                     val normalizedTrackNumber = if (rawTrackNum >= 1000) rawTrackNum % 1000 else rawTrackNum
+                    val filePath = if (dataCol >= 0) cursor.getString(dataCol) else null
+                    val relativePath = if (relPathCol >= 0) cursor.getString(relPathCol) else null
+                    val folderPath = normalizeFolderPath(relativePath, filePath)
 
                     results += RawScannedTrack(
                         id = id,
                         contentUri = uri.toString(),
-                        filePath = if (dataCol >= 0) cursor.getString(dataCol) else null,
+                        filePath = filePath,
+                        folderPath = folderPath,
                         mediaStoreAlbumId = cursor.getLong(albumIdCol).takeIf { it > 0 },
                         rawTitle = cursor.getString(titleCol),
                         rawArtist = cursor.getString(artistCol),
@@ -239,24 +431,74 @@ class LocalMusicScanner(private val context: Context) {
     }
 
     companion object {
+        private val AUDIO_EXTENSIONS = listOf(
+            ".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".wma", ".alac", ".aiff"
+        )
+
+        private fun syntheticIdForUri(uri: String): Long {
+            val hash = uri.hashCode().toLong() and 0x7FFFFFFFL
+            return -(hash.coerceAtLeast(1L))
+        }
+
         /**
-         * Pure, unit-testable builder that converts raw scanned audio entries into
-         * [Track], [Album], and [Artist] collections, ensuring all tracks belonging
-         * to the same album receive the exact same [Track.albumKey] and [Track.artworkKey].
+         * Normalizes Android MediaStore relative path or absolute filesystem path into a
+         * clean, consistent relative folder path (e.g. "Music/Imagine Dragons", "Download").
          */
-        internal fun buildCollectionsFromRaw(rawList: List<RawScannedTrack>): LibraryCollections {
-            // Pre-pass: resolve clean title & artist per raw entry
-            val resolvedEntries = rawList.map { raw ->
+        internal fun normalizeFolderPath(relativePath: String?, filePath: String?): String {
+            val fromRel = relativePath?.trim()?.trim('/')?.replace('\\', '/')
+            if (!fromRel.isNullOrBlank()) return fromRel
+
+            if (!filePath.isNullOrBlank()) {
+                val parent = File(filePath).parent?.replace('\\', '/') ?: return "Внутренняя память"
+                val cleaned = parent
+                    .replace(Regex("^/storage/emulated/\\d+/?"), "")
+                    .replace(Regex("^/sdcard/?"), "")
+                    .replace(Regex("^/storage/[^/]+/?"), "")
+                    .trim('/')
+                if (cleaned.isNotBlank()) return cleaned
+            }
+            return "Внутренняя память"
+        }
+
+        /**
+         * Pure, unit-testable builder that converts raw scanned audio entries (plus optional user
+         * metadata overrides) into [Track], [Album], and [Artist] collections, ensuring all tracks
+         * belonging to the same album receive the exact same [Track.albumKey] and [Track.artworkKey].
+         */
+        internal fun buildCollectionsFromRaw(
+            rawList: List<RawScannedTrack>,
+            overridesByUri: Map<String, TrackOverrideEntity> = emptyMap()
+        ): LibraryCollections {
+            // Apply user overrides BEFORE resolving collections so renamed tracks/albums
+            // automatically regroup into the right Artist and Album collections!
+            val effectiveRaw = rawList.map { raw ->
+                val ov = overridesByUri[raw.contentUri]
+                if (ov == null) {
+                    raw to false
+                } else {
+                    val hasCustomAlbum = ov.customAlbum != null
+                    raw.copy(
+                        // Detach MediaStore album grouping when user explicitly edited album name
+                        mediaStoreAlbumId = if (hasCustomAlbum) null else raw.mediaStoreAlbumId,
+                        rawTitle = ov.customTitle?.takeIf { it.isNotBlank() } ?: raw.rawTitle,
+                        rawArtist = ov.customArtist?.takeIf { it.isNotBlank() } ?: raw.rawArtist,
+                        rawAlbumArtist = ov.customAlbumArtist ?: raw.rawAlbumArtist,
+                        rawAlbum = if (hasCustomAlbum) ov.customAlbum else raw.rawAlbum
+                    ) to true
+                }
+            }
+
+            // Pre-pass: resolve clean title & artist per entry
+            val resolvedEntries = effectiveRaw.map { (raw, hasCustom) ->
                 val (title, artist) = MetadataNormalizer.resolveTitleAndArtist(
                     rawTitle = raw.rawTitle,
                     rawArtist = raw.rawArtist,
                     fileName = raw.displayName
                 )
-                Triple(raw, title, artist)
+                Triple(raw, title to artist, hasCustom)
             }
 
-            // Detect shared MediaStore albums (including multi-artist compilations) so all songs
-            // from the same album unify under one canonical albumArtist and one albumKey.
+            // Detect shared MediaStore albums (including multi-artist compilations)
             val albumArtistByMediaStoreAlbumId = mutableMapOf<Long, String>()
             resolvedEntries
                 .filter { (raw, _, _) -> raw.mediaStoreAlbumId != null && MetadataNormalizer.isRealAlbumName(raw.rawAlbum) }
@@ -268,8 +510,8 @@ class LocalMusicScanner(private val context: Context) {
                     if (explicitAlbumArtist != null) {
                         albumArtistByMediaStoreAlbumId[msAlbumId] = explicitAlbumArtist
                     } else {
-                        val distinctPrimaryArtists = group.map { (_, _, artist) ->
-                            MetadataNormalizer.extractPrimaryArtist(artist)
+                        val distinctPrimaryArtists = group.map { (_, titleArtist, _) ->
+                            MetadataNormalizer.extractPrimaryArtist(titleArtist.second)
                         }.distinctBy { MetadataNormalizer.normalizeKey(it) }
                         albumArtistByMediaStoreAlbumId[msAlbumId] = when (distinctPrimaryArtists.size) {
                             1 -> distinctPrimaryArtists.first()
@@ -278,7 +520,8 @@ class LocalMusicScanner(private val context: Context) {
                     }
                 }
 
-            val tracks = resolvedEntries.map { (raw, title, artist) ->
+            val tracks = resolvedEntries.map { (raw, titleArtist, hasCustom) ->
+                val (title, artist) = titleArtist
                 val realAlbum = raw.rawAlbum?.trim()?.takeIf { MetadataNormalizer.isRealAlbumName(it) }
                 val effectiveAlbumArtist = when {
                     !raw.rawAlbumArtist.isNullOrBlank() && !raw.rawAlbumArtist.equals("<unknown>", ignoreCase = true) ->
@@ -300,6 +543,7 @@ class LocalMusicScanner(private val context: Context) {
                     id = raw.id,
                     contentUri = raw.contentUri,
                     filePath = raw.filePath,
+                    folderPath = raw.folderPath,
                     title = title,
                     artist = artist,
                     albumArtist = effectiveAlbumArtist,
@@ -311,7 +555,8 @@ class LocalMusicScanner(private val context: Context) {
                     trackNumber = raw.trackNumber,
                     year = raw.year,
                     dateAddedSec = raw.dateAddedSec,
-                    isImported = raw.isImported
+                    isImported = raw.isImported,
+                    hasCustomMetadata = hasCustom
                 )
             }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
 
@@ -344,7 +589,6 @@ class LocalMusicScanner(private val context: Context) {
             val artists = tracks
                 .groupBy { it.artistKey }
                 .map { (artistKey, artistTracks) ->
-                    // Pick the most frequent clean display spelling of the primary artist
                     val displayName = artistTracks
                         .map { MetadataNormalizer.extractPrimaryArtist(it.artist) }
                         .groupingBy { it }

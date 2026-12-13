@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
@@ -97,6 +98,7 @@ fun NowPlayingScreen(
     onRemoveFromQueue: (Int) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
+    onEditTrack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val track = playbackState.currentTrack ?: return
@@ -189,6 +191,14 @@ fun NowPlayingScreen(
                                 onDismissRequest = { overflowExpanded = false },
                                 shape = RoundedCornerShape(20.dp)
                             ) {
+                                DropdownMenuItem(
+                                    text = { Text("Редактировать трек и обложку") },
+                                    leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        onEditTrack()
+                                    }
+                                )
                                 DropdownMenuItem(
                                     text = { Text("Обновить обложку из сети") },
                                     leadingIcon = { Icon(Icons.Rounded.ImageSearch, null) },

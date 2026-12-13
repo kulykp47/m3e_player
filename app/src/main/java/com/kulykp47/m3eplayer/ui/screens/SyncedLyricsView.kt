@@ -44,8 +44,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.kulykp47.m3eplayer.data.local.MetadataNormalizer
 import com.kulykp47.m3eplayer.data.model.LyricsData
 import com.kulykp47.m3eplayer.data.model.LyricsStatus
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -101,21 +103,61 @@ fun SyncedLyricsView(
             val activeIndex = remember(lyrics.syncedLines, positionMs) {
                 MetadataNormalizer.findActiveLyricIndex(lyrics.syncedLines, positionMs)
             }
-            var manualScrollTimestamp by remember { mutableLongStateOf(0L) }
+            var hasCompletedInitialSync by remember(lyrics.trackId) { mutableStateOf(false) }
+            var autoScrollPaused by remember(lyrics.trackId) { mutableStateOf(false) }
+            var isProgrammaticScroll by remember(lyrics.trackId) { mutableStateOf(false) }
 
-            LaunchedEffect(listState.isScrollInProgress) {
-                if (listState.isScrollInProgress) {
-                    manualScrollTimestamp = System.currentTimeMillis()
+            // Strictly true when any part of the currently playing lyric line is visible in the viewport.
+            // Anchor button is shown ONLY when this becomes false (active line is completely off-screen).
+            val isActiveLineVisible by remember(activeIndex) {
+                derivedStateOf {
+                    if (activeIndex < 0) return@derivedStateOf true
+                    val layoutInfo = listState.layoutInfo
+                    if (layoutInfo.visibleItemsInfo.isEmpty()) return@derivedStateOf true
+                    val viewportStart = layoutInfo.viewportStartOffset
+                    val viewportEnd = layoutInfo.viewportEndOffset
+                    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == activeIndex }
+                        ?: return@derivedStateOf false
+                    val itemStart = item.offset
+                    val itemEnd = item.offset + item.size
+                    itemEnd > viewportStart && itemStart < viewportEnd
                 }
             }
 
-            val userRecentlyScrolled = (System.currentTimeMillis() - manualScrollTimestamp) < 4_500L
+            // Detect user-initiated scrolling vs programmatic auto-scroll
+            LaunchedEffect(listState.isScrollInProgress) {
+                if (listState.isScrollInProgress && !isProgrammaticScroll) {
+                    autoScrollPaused = true
+                } else if (!listState.isScrollInProgress && autoScrollPaused) {
+                    if (isActiveLineVisible) {
+                        delay(1_200L)
+                        autoScrollPaused = false
+                    }
+                }
+            }
 
-            LaunchedEffect(activeIndex) {
-                if (activeIndex >= 0 && !listState.isScrollInProgress && !userRecentlyScrolled) {
-                    listState.animateScrollToItem(
-                        index = (activeIndex - 2).coerceAtLeast(0)
-                    )
+            // Initial sync on entering lyrics screen so active line starts centered without flashing anchor
+            LaunchedEffect(lyrics.trackId, lyrics.syncedLines.size) {
+                if (activeIndex >= 0) {
+                    isProgrammaticScroll = true
+                    try {
+                        listState.scrollToItem((activeIndex - 2).coerceAtLeast(0))
+                    } finally {
+                        isProgrammaticScroll = false
+                    }
+                }
+                hasCompletedInitialSync = true
+            }
+
+            // Follow active lyric line automatically while not manually scrolled away
+            LaunchedEffect(activeIndex, autoScrollPaused) {
+                if (hasCompletedInitialSync && activeIndex >= 0 && !autoScrollPaused && !listState.isScrollInProgress) {
+                    isProgrammaticScroll = true
+                    try {
+                        listState.animateScrollToItem((activeIndex - 2).coerceAtLeast(0))
+                    } finally {
+                        isProgrammaticScroll = false
+                    }
                 }
             }
 
@@ -166,7 +208,7 @@ fun SyncedLyricsView(
                         contentPadding = PaddingValues(
                             start = 20.dp,
                             end = 20.dp,
-                            top = 36.dp,
+                            top = 18.dp,
                             bottom = 140.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -212,7 +254,7 @@ fun SyncedLyricsView(
                                     .clip(RoundedCornerShape(18.dp))
                                     .background(bgColor)
                                     .clickable {
-                                        manualScrollTimestamp = 0L
+                                        autoScrollPaused = false
                                         onSeekTo(line.timeMs)
                                     }
                                     .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -235,9 +277,9 @@ fun SyncedLyricsView(
                     }
                 }
 
-                // Jump back to active line pill after manual scrolling
+                // Anchor pill appears ONLY when the currently playing line is completely off-screen
                 AnimatedVisibility(
-                    visible = userRecentlyScrolled && activeIndex >= 0,
+                    visible = hasCompletedInitialSync && activeIndex >= 0 && !isActiveLineVisible,
                     enter = fadeIn(),
                     exit = fadeOut(),
                     modifier = Modifier
@@ -246,9 +288,14 @@ fun SyncedLyricsView(
                 ) {
                     FilledTonalButton(
                         onClick = {
-                            manualScrollTimestamp = 0L
+                            autoScrollPaused = false
                             scope.launch {
-                                listState.animateScrollToItem((activeIndex - 2).coerceAtLeast(0))
+                                isProgrammaticScroll = true
+                                try {
+                                    listState.animateScrollToItem((activeIndex - 2).coerceAtLeast(0))
+                                } finally {
+                                    isProgrammaticScroll = false
+                                }
                             }
                         },
                         shape = CircleShape

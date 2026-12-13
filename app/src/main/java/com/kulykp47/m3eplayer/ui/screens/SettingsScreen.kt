@@ -22,11 +22,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
@@ -35,14 +38,18 @@ import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SettingsBrightness
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -51,24 +58,34 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kulykp47.m3eplayer.data.model.AlbumPaletteStyle
+import com.kulykp47.m3eplayer.data.model.AudioFolder
 import com.kulykp47.m3eplayer.data.model.ColorThemeSource
 import com.kulykp47.m3eplayer.data.model.ThemeMode
 import com.kulykp47.m3eplayer.data.model.UserSettings
+import com.kulykp47.m3eplayer.ui.components.formatRussianCount
 import com.kulykp47.m3eplayer.ui.state.CacheStats
 
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
     hasActiveArtworkColor: Boolean,
+    folders: List<AudioFolder>,
     cacheStats: CacheStats,
     bottomPadding: Dp,
     onColorSourceChange: (ColorThemeSource) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onPaletteStyleChange: (AlbumPaletteStyle) -> Unit,
     onAutoFetchChange: (Boolean) -> Unit,
+    onToggleMediaStoreFolder: (String) -> Unit,
+    onSelectAllFolders: () -> Unit,
+    onClearAllFolders: () -> Unit,
+    onPickCustomFolder: () -> Unit,
+    onToggleSafFolder: (String, Boolean) -> Unit,
+    onRemoveSafFolder: (String) -> Unit,
     onRescanLibrary: () -> Unit,
     onPickAudioFiles: () -> Unit,
     onClearCache: () -> Unit
@@ -95,7 +112,7 @@ fun SettingsScreen(
                     color = cs.onSurface
                 )
                 Text(
-                    text = "Material 3 Expressive • динамические цвета и медиатека",
+                    text = "Material 3 Expressive • цвета, папки и медиатека",
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant
                 )
@@ -227,7 +244,92 @@ fun SettingsScreen(
             }
         }
 
-        // Section 3: Metadata Auto-fetch & Library Management
+        // Section 3: Selectable Music Folders for Import
+        item(key = "folders_section") {
+            SectionTitle("Папки для импорта песен")
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val mediaFolders = folders.filter { !it.isSafTree }
+            val enabledCount = folders.count { it.isEnabled }
+
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = cs.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(
+                        text = if (folders.isEmpty()) {
+                            "Выберите папки на устройстве, из которых нужно импортировать музыку"
+                        } else if (!settings.folderFilterEnabled) {
+                            "Импортируются все папки ($enabledCount из ${folders.size}) — снимите галочки с лишних (например, диктофона)"
+                        } else {
+                            "Выбрано папок для импорта: $enabledCount из ${folders.size}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    FilledTonalButton(
+                        onClick = onPickCustomFolder,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CreateNewFolder,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Добавить папку с устройства", fontWeight = FontWeight.Bold)
+                    }
+
+                    if (mediaFolders.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(onClick = onSelectAllFolders) {
+                                Text("Выбрать все")
+                            }
+                            TextButton(onClick = onClearAllFolders) {
+                                Text("Снять все")
+                            }
+                        }
+                    }
+
+                    if (folders.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        folders.forEachIndexed { idx, folder ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    color = cs.outlineVariant.copy(alpha = 0.4f),
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                )
+                            }
+                            FolderSelectionRow(
+                                folder = folder,
+                                onToggle = {
+                                    if (folder.isSafTree && folder.treeUri != null) {
+                                        onToggleSafFolder(folder.treeUri, !folder.isEnabled)
+                                    } else {
+                                        onToggleMediaStoreFolder(folder.folderPath)
+                                    }
+                                },
+                                onRemove = if (folder.isSafTree && folder.treeUri != null) {
+                                    { onRemoveSafFolder(folder.treeUri) }
+                                } else null
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section 4: Metadata Auto-fetch & Library Management
         item(key = "metadata_section") {
             SectionTitle("Обложки, тексты и медиатека")
             Spacer(modifier = Modifier.height(8.dp))
@@ -264,7 +366,6 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Stats pills row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -304,7 +405,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Добавить")
+                            Text("Файлы")
                         }
                     }
 
@@ -317,11 +418,80 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Очистить кэш обложек и текстов")
+                        Text("Очистить кэш авто-обложек и текстов")
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FolderSelectionRow(
+    folder: AudioFolder,
+    onToggle: () -> Unit,
+    onRemove: (() -> Unit)?
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onToggle)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (folder.isEnabled) cs.primaryContainer else cs.surfaceContainerHigh,
+            contentColor = if (folder.isEnabled) cs.onPrimaryContainer else cs.onSurfaceVariant,
+            modifier = Modifier.size(40.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (folder.isSafTree) Icons.Rounded.FolderSpecial else Icons.Rounded.Folder,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = folder.displayName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (folder.isEnabled) cs.onSurface else cs.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val countLabel = formatRussianCount(folder.trackCount, "трек", "трека", "треков")
+            Text(
+                text = "${folder.parentPath} • $countLabel",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (onRemove != null) {
+            IconButton(onClick = onRemove) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Удалить папку",
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        Checkbox(
+            checked = folder.isEnabled,
+            onCheckedChange = { onToggle() }
+        )
     }
 }
 

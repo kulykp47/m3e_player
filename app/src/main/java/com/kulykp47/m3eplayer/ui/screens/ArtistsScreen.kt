@@ -209,7 +209,8 @@ fun ArtistDetailScreen(
     onPlayTracks: (List<Track>, Int, Boolean) -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
-    onOpenAlbum: (Album) -> Unit
+    onOpenAlbum: (Album) -> Unit,
+    onEditTrack: (Track) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
     val resolvedPortrait = artistPortraitPath
@@ -351,7 +352,8 @@ fun ArtistDetailScreen(
                     artist.albums.firstOrNull { it.albumKey == key }?.let { album ->
                         { onOpenAlbum(album) }
                     }
-                }
+                },
+                onEditTrack = { onEditTrack(track) }
             )
         }
     }

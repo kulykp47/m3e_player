@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -64,6 +65,7 @@ fun AlbumsScreen(
     artworkMap: Map<String, ResolvedArtwork>,
     bottomPadding: Dp,
     onAlbumClick: (Album) -> Unit,
+    onEditAlbum: (Album) -> Unit,
     onRequestAlbumArtwork: (Album) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -151,7 +153,8 @@ fun AlbumsScreen(
                 AlbumGridCard(
                     album = album,
                     artworkPath = artworkMap[album.albumKey]?.localPath,
-                    onClick = { onAlbumClick(album) }
+                    onClick = { onAlbumClick(album) },
+                    onEditClick = { onEditAlbum(album) }
                 )
             }
         }
@@ -163,7 +166,8 @@ fun AlbumGridCard(
     album: Album,
     artworkPath: String?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEditClick: (() -> Unit)? = null
 ) {
     val cs = MaterialTheme.colorScheme
 
@@ -187,6 +191,26 @@ fun AlbumGridCard(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                 )
+                if (onEditClick != null) {
+                    Surface(
+                        onClick = onEditClick,
+                        shape = CircleShape,
+                        color = cs.surface.copy(alpha = 0.84f),
+                        contentColor = cs.onSurface,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Редактировать альбом",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
                 Surface(
                     shape = CircleShape,
                     color = cs.surface.copy(alpha = 0.86f),
@@ -239,6 +263,8 @@ fun AlbumDetailScreen(
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onOpenArtist: (String) -> Unit,
+    onEditAlbum: () -> Unit,
+    onEditTrack: (Track) -> Unit,
     onRefreshAlbumArtwork: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -262,17 +288,28 @@ fun AlbumDetailScreen(
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
                 }
 
-                FilledTonalButton(
-                    onClick = onRefreshAlbumArtwork,
-                    shape = CircleShape
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ImageSearch,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Обновить обложку")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalIconButton(
+                        onClick = onRefreshAlbumArtwork,
+                        shape = CircleShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ImageSearch,
+                            contentDescription = "Найти обложку в сети"
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = onEditAlbum,
+                        shape = CircleShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Редактировать")
+                    }
                 }
             }
         }
@@ -389,7 +426,8 @@ fun AlbumDetailScreen(
                 onClick = { onPlayAlbum(index, false) },
                 onPlayNext = { onPlayNext(track) },
                 onAddToQueue = { onAddToQueue(track) },
-                onOpenArtist = { onOpenArtist(track.artistKey) }
+                onOpenArtist = { onOpenArtist(track.artistKey) },
+                onEditTrack = { onEditTrack(track) }
             )
         }
     }

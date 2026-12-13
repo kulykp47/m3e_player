@@ -68,6 +68,7 @@ fun TracksScreen(
     onAddToQueue: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
+    onEditTrack: (Track) -> Unit,
     onRequestArtwork: (Track) -> Unit,
     onRescan: () -> Unit,
     onPickAudioFiles: () -> Unit
@@ -253,7 +254,8 @@ fun TracksScreen(
                         onPlayNext = { onPlayNext(track) },
                         onAddToQueue = { onAddToQueue(track) },
                         onOpenAlbum = track.albumKey?.let { key -> { onOpenAlbum(key) } },
-                        onOpenArtist = { onOpenArtist(track.artistKey) }
+                        onOpenArtist = { onOpenArtist(track.artistKey) },
+                        onEditTrack = { onEditTrack(track) }
                     )
                 }
             }
