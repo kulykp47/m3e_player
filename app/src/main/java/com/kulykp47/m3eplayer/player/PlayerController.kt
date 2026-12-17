@@ -2,9 +2,11 @@ package com.kulykp47.m3eplayer.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -41,6 +43,7 @@ class PlayerController(private val context: Context) {
 
     private var controller: MediaController? = null
     private var connectJob: Job? = null
+    private var dismissJob: Job? = null
     private var positionTickerJob: Job? = null
 
     private val trackQueue = mutableListOf<Track>()
@@ -84,6 +87,8 @@ class PlayerController(private val context: Context) {
     fun connect() {
         if (controller != null || connectJob?.isActive == true) return
         connectJob = scope.launch {
+            dismissJob?.join()
+            if (controller != null) return@launch
             runCatching {
                 val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
                 val mediaController = MediaController.Builder(context, token).buildAsync().await()
@@ -214,7 +219,11 @@ class PlayerController(private val context: Context) {
         if (index !in trackQueue.indices || index !in 0 until c.mediaItemCount) return
         trackQueue.removeAt(index)
         c.removeMediaItem(index)
-        syncStateFromPlayer()
+        if (trackQueue.isEmpty()) {
+            dismissPlayback()
+        } else {
+            syncStateFromPlayer()
+        }
     }
 
     fun jumpToQueueIndex(index: Int) {
@@ -276,14 +285,51 @@ class PlayerController(private val context: Context) {
         syncStateFromPlayer()
     }
 
-    fun cycleRepeatMode() {
+    fun toggleRepeatOne() {
         val c = controller ?: return
-        c.repeatMode = when (c.repeatMode) {
-            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
+        c.repeatMode = if (c.repeatMode == Player.REPEAT_MODE_ONE) {
+            Player.REPEAT_MODE_OFF
+        } else {
+            Player.REPEAT_MODE_ONE
         }
         syncStateFromPlayer()
+    }
+
+    /**
+     * Stops playback completely, clears the active track/album/queue, removes the system
+     * status bar / notification media player, and stops [PlaybackService].
+     */
+    fun dismissPlayback() {
+        connectJob?.cancel()
+        connectJob = null
+        stopPositionTicker()
+        trackQueue.clear()
+        trackMapById.clear()
+        lastAppliedNotificationArtPath = null
+        _playbackState.value = PlaybackState()
+
+        val activeController = controller
+        controller = null
+
+        dismissJob?.cancel()
+        dismissJob = scope.launch {
+            if (activeController != null) {
+                runCatching {
+                    activeController.removeListener(playerListener)
+                    activeController.playWhenReady = false
+                    activeController.stop()
+                    activeController.clearMediaItems()
+                    activeController.sendCustomCommand(
+                        PlaybackService.DISMISS_COMMAND,
+                        Bundle.EMPTY
+                    ).await()
+                }
+                runCatching { activeController.release() }
+            }
+            runCatching {
+                context.stopService(Intent(context, PlaybackService::class.java))
+            }
+        }
     }
 
     fun release() {
@@ -294,6 +340,7 @@ class PlayerController(private val context: Context) {
     }
 
     private suspend fun ensureConnected(): MediaController? {
+        dismissJob?.join()
         controller?.let { return it }
         connect()
         connectJob?.join()
@@ -339,10 +386,10 @@ class PlayerController(private val context: Context) {
         }
 
         val duration = c.duration.takeIf { it > 0L } ?: currentTrack?.durationMs ?: 0L
-        val repeat = when (c.repeatMode) {
-            Player.REPEAT_MODE_ALL -> RepeatMode.ALL
-            Player.REPEAT_MODE_ONE -> RepeatMode.ONE
-            else -> RepeatMode.OFF
+        val repeat = if (c.repeatMode == Player.REPEAT_MODE_ONE) {
+            RepeatMode.ONE
+        } else {
+            RepeatMode.OFF
         }
 
         _playbackState.value = PlaybackState(
@@ -370,8 +417,11 @@ class PlayerController(private val context: Context) {
         val metaBuilder = MediaMetadata.Builder()
             .setTitle(track.title)
             .setArtist(track.artist)
-            .setAlbumTitle(track.album)
             .setAlbumArtist(track.albumArtist)
+
+        if (track.hasRealAlbum) {
+            metaBuilder.setAlbumTitle(track.album)
+        }
 
         if (artworkBytes != null) {
             metaBuilder.setArtworkData(artworkBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)

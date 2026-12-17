@@ -26,9 +26,14 @@ enum class AlbumPaletteStyle {
     TONAL_SPOT
 }
 
+enum class AppLanguage {
+    SYSTEM,
+    RUSSIAN,
+    ENGLISH
+}
+
 enum class RepeatMode {
     OFF,
-    ALL,
     ONE
 }
 
@@ -131,6 +136,7 @@ data class UserSettings(
     val colorThemeSource: ColorThemeSource = ColorThemeSource.ALBUM_ART,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val albumPaletteStyle: AlbumPaletteStyle = AlbumPaletteStyle.EXPRESSIVE,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val autoFetchMetadata: Boolean = true,
     val folderFilterEnabled: Boolean = false,
     val selectedFolders: Set<String> = emptySet()

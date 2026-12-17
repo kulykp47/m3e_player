@@ -4,8 +4,10 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.kulykp47.m3eplayer.R
 import com.kulykp47.m3eplayer.data.model.Album
 import com.kulykp47.m3eplayer.data.model.AlbumPaletteStyle
+import com.kulykp47.m3eplayer.data.model.AppLanguage
 import com.kulykp47.m3eplayer.data.model.Artist
 import com.kulykp47.m3eplayer.data.model.AudioFolder
 import com.kulykp47.m3eplayer.data.model.ColorThemeSource
@@ -19,6 +21,7 @@ import com.kulykp47.m3eplayer.data.prefs.SettingsRepository
 import com.kulykp47.m3eplayer.data.repository.MusicRepository
 import com.kulykp47.m3eplayer.data.repository.ResolvedArtwork
 import com.kulykp47.m3eplayer.player.PlayerController
+import com.kulykp47.m3eplayer.ui.i18n.UiMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -97,8 +100,8 @@ class MainViewModel(
     private val _isNowPlayingExpanded = MutableStateFlow(false)
     val isNowPlayingExpanded: StateFlow<Boolean> = _isNowPlayingExpanded.asStateFlow()
 
-    private val _snackbarMessage = MutableStateFlow<String?>(null)
-    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+    private val _snackbarMessage = MutableStateFlow<UiMessage?>(null)
+    val snackbarMessage: StateFlow<UiMessage?> = _snackbarMessage.asStateFlow()
 
     private var lyricsJob: Job? = null
 
@@ -160,9 +163,9 @@ class MainViewModel(
             val latest = settingsRepository.settingsFlow.first()
             val count = repository.importAudioUris(uris, latest)
             _snackbarMessage.value = if (count > 0) {
-                "Добавлено треков: $count"
+                UiMessage.StringResource(R.string.msg_tracks_added, listOf(count))
             } else {
-                "Не удалось прочитать выбранные аудиофайлы"
+                UiMessage.StringResource(R.string.msg_import_failed)
             }
         }
     }
@@ -206,7 +209,7 @@ class MainViewModel(
         viewModelScope.launch {
             val latest = settingsRepository.settingsFlow.first()
             val name = repository.addSafFolder(treeUri, latest)
-            _snackbarMessage.value = "Папка «$name» добавлена"
+            _snackbarMessage.value = UiMessage.StringResource(R.string.msg_folder_added, listOf(name))
         }
     }
 
@@ -221,7 +224,7 @@ class MainViewModel(
         viewModelScope.launch {
             val latest = settingsRepository.settingsFlow.first()
             repository.removeSafFolder(treeUri, latest)
-            _snackbarMessage.value = "Папка удалена из импорта"
+            _snackbarMessage.value = UiMessage.StringResource(R.string.msg_folder_removed)
         }
     }
 
@@ -247,13 +250,13 @@ class MainViewModel(
                 settings = latest
             )
             _snackbarMessage.value = when {
-                updated == null -> "Изменения сохранены"
+                updated == null -> UiMessage.StringResource(R.string.msg_changes_saved)
                 newCoverUri != null && updated.hasRealAlbum ->
-                    "Трек и единая обложка альбома «${updated.album}» обновлены"
+                    UiMessage.StringResource(R.string.msg_track_and_album_cover_updated, listOf(updated.album))
                 newCoverUri != null ->
-                    "Трек и обложка обновлены"
+                    UiMessage.StringResource(R.string.msg_track_and_cover_updated)
                 else ->
-                    "Данные трека «${updated.title}» сохранены"
+                    UiMessage.StringResource(R.string.msg_track_saved, listOf(updated.title))
             }
         }
     }
@@ -262,7 +265,7 @@ class MainViewModel(
         viewModelScope.launch {
             val latest = settingsRepository.settingsFlow.first()
             repository.resetTrackMetadata(track, latest)
-            _snackbarMessage.value = "Исходные теги трека восстановлены"
+            _snackbarMessage.value = UiMessage.StringResource(R.string.msg_track_tags_restored)
         }
     }
 
@@ -288,9 +291,12 @@ class MainViewModel(
                 onAlbumKeyChanged(newKey)
             }
             _snackbarMessage.value = if (newCoverUri != null) {
-                "Альбом и единая обложка применены ко всем ${album.trackCount} трекам"
+                UiMessage.PluralResource(R.plurals.msg_album_and_cover_applied, album.trackCount)
             } else {
-                "Альбом «${newTitle.trim().ifBlank { album.title }}» обновлён"
+                UiMessage.StringResource(
+                    R.string.msg_album_updated,
+                    listOf(newTitle.trim().ifBlank { album.title })
+                )
             }
         }
     }
@@ -323,12 +329,12 @@ class MainViewModel(
 
     fun playNext(track: Track) {
         playerController.playNext(track)
-        _snackbarMessage.value = "«${track.title}» будет следующим"
+        _snackbarMessage.value = UiMessage.StringResource(R.string.msg_play_next_queued, listOf(track.title))
     }
 
     fun addToQueue(track: Track) {
         playerController.addToQueue(track)
-        _snackbarMessage.value = "«${track.title}» добавлен в очередь"
+        _snackbarMessage.value = UiMessage.StringResource(R.string.msg_added_to_queue, listOf(track.title))
     }
 
     fun removeFromQueue(index: Int) = playerController.removeFromQueue(index)
@@ -338,7 +344,14 @@ class MainViewModel(
     fun skipNext() = playerController.skipNext()
     fun skipPrevious() = playerController.skipPrevious()
     fun toggleShuffle() = playerController.toggleShuffle()
-    fun cycleRepeatMode() = playerController.cycleRepeatMode()
+    fun toggleRepeatOne() = playerController.toggleRepeatOne()
+
+    fun dismissPlayback() {
+        lyricsJob?.cancel()
+        _currentLyrics.value = null
+        _isNowPlayingExpanded.value = false
+        playerController.dismissPlayback()
+    }
 
     // ---- On-demand metadata actions ----
 
@@ -360,12 +373,15 @@ class MainViewModel(
 
     fun refreshAlbumArtwork(album: Album) {
         viewModelScope.launch {
-            _snackbarMessage.value = "Ищем обложку для альбома «${album.title}»..."
+            _snackbarMessage.value = UiMessage.StringResource(
+                R.string.msg_searching_album_cover,
+                listOf(album.title)
+            )
             val result = repository.ensureArtworkForAlbum(album, allowNetwork = true, forceOnline = true)
             _snackbarMessage.value = if (result?.localPath != null) {
-                "Обложка альбома обновлена для всех ${album.trackCount} треков"
+                UiMessage.PluralResource(R.plurals.msg_album_cover_updated_tracks, album.trackCount)
             } else {
-                "Обложка для «${album.title}» не найдена"
+                UiMessage.StringResource(R.string.msg_album_cover_not_found, listOf(album.title))
             }
         }
     }
@@ -373,16 +389,16 @@ class MainViewModel(
     fun refreshCurrentTrackArtwork() {
         val track = playbackState.value.currentTrack ?: return
         viewModelScope.launch {
-            _snackbarMessage.value = "Ищем обложку..."
+            _snackbarMessage.value = UiMessage.StringResource(R.string.msg_searching_cover)
             val result = repository.ensureArtworkForTrack(track, allowNetwork = true, forceOnline = true)
             _snackbarMessage.value = if (result?.localPath != null) {
                 if (track.hasRealAlbum) {
-                    "Обложка применена ко всему альбому «${track.album}»"
+                    UiMessage.StringResource(R.string.msg_cover_applied_to_album, listOf(track.album))
                 } else {
-                    "Обложка обновлена"
+                    UiMessage.StringResource(R.string.msg_cover_updated)
                 }
             } else {
-                "Обложка не найдена — используется стандартная палитра"
+                UiMessage.StringResource(R.string.msg_cover_not_found_default_palette)
             }
         }
     }
@@ -406,6 +422,10 @@ class MainViewModel(
         viewModelScope.launch { settingsRepository.setAlbumPaletteStyle(style) }
     }
 
+    fun setAppLanguage(language: AppLanguage) {
+        viewModelScope.launch { settingsRepository.setAppLanguage(language) }
+    }
+
     fun setAutoFetchMetadata(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setAutoFetchMetadata(enabled)
@@ -420,7 +440,7 @@ class MainViewModel(
         viewModelScope.launch {
             repository.clearMetadataCache()
             _currentLyrics.value = null
-            _snackbarMessage.value = "Кэш авто-обложек и текстов очищен"
+            _snackbarMessage.value = UiMessage.StringResource(R.string.msg_cache_cleared)
             val latest = settingsRepository.settingsFlow.first()
             if (latest.autoFetchMetadata) {
                 repository.refreshLibrary(latest)

@@ -1,4 +1,210 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">M3E Player</string>
+
+    <!-- Bottom navigation tabs -->
+    <string name="tab_tracks">Tracks</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_artists">Artists</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome_title">Welcome to M3E Player</string>
+    <string name="onboarding_welcome_body">Grant access to audio files on your device — the player will organize artists and albums, fetch cover art, and load synchronized lyrics</string>
+    <string name="onboarding_grant_access">Allow music access</string>
+    <string name="onboarding_pick_files">Select files manually</string>
+
+    <!-- Tracks -->
+    <string name="tracks_title">Tracks</string>
+    <string name="cd_add_audio_files">Add audio files</string>
+    <string name="cd_rescan_library">Rescan library</string>
+    <string name="tracks_search_placeholder">Search tracks, artists, albums</string>
+    <string name="cd_clear_search">Clear</string>
+    <string name="tracks_scanning">Scanning music on device…</string>
+    <string name="action_play_all">Play all</string>
+    <string name="action_shuffle">Shuffle</string>
+    <string name="tracks_no_matches">Nothing found for \"%1$s\"</string>
+    <string name="empty_library_title">No music found yet</string>
+    <string name="empty_library_body">Place MP3/FLAC/M4A tracks in your phone storage or select audio files manually</string>
+    <string name="action_pick_audio_files">Select audio files</string>
+    <string name="action_scan_again">Scan again</string>
+
+    <!-- Albums -->
+    <string name="albums_title">Albums</string>
+    <string name="albums_empty_title">No albums collected yet</string>
+    <string name="albums_empty_body">Tracks with an album tag are automatically grouped into collections with unified cover art</string>
+    <string name="cd_edit_album">Edit album</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_find_cover_online">Find cover online</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_play">Play</string>
+
+    <!-- Artists -->
+    <string name="artists_title">Artists</string>
+    <string name="artists_empty_title">No artists found yet</string>
+    <string name="artists_empty_body">Add music to your device — the player will automatically build artist and album collections</string>
+    <string name="artist_all_tracks">All tracks</string>
+
+    <!-- Now Playing -->
+    <string name="cd_collapse">Collapse</string>
+    <string name="now_playing_tab_player">Player</string>
+    <string name="now_playing_tab_lyrics">Lyrics</string>
+    <string name="cd_queue">Queue</string>
+    <string name="cd_more">More</string>
+    <string name="menu_edit_track_and_cover">Edit track &amp; cover</string>
+    <string name="menu_refresh_cover_online">Refresh cover online</string>
+    <string name="menu_refresh_lyrics">Refresh lyrics</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_previous">Previous</string>
+    <string name="cd_next">Next</string>
+    <string name="action_repeat_one">Repeat</string>
+
+    <!-- Synced Lyrics -->
+    <string name="lyrics_loading">Loading lyrics…</string>
+    <string name="lyrics_synced_hint">Synced • tap a line to seek</string>
+    <string name="cd_refresh_lyrics">Refresh lyrics</string>
+    <string name="lyrics_jump_to_current">Current line</string>
+    <string name="lyrics_plain_hint">Plain lyrics (no timestamps)</string>
+    <string name="lyrics_not_found_title">Lyrics not found</string>
+    <string name="lyrics_not_found_body">Check the track title and artist or your internet connection</string>
+    <string name="action_retry_search">Search again</string>
+
+    <!-- Shared components & Queue -->
+    <string name="cd_actions">Actions</string>
+    <string name="menu_play_next">Play next</string>
+    <string name="menu_add_to_queue">Add to queue</string>
+    <string name="menu_go_to_album">Go to album</string>
+    <string name="menu_go_to_artist">Go to artist</string>
+    <string name="cd_next_track">Next track</string>
+    <string name="queue_title_count">Queue (%1$d)</string>
+    <string name="cd_remove_from_queue">Remove from queue</string>
+
+    <!-- Metadata edit dialogs -->
+    <string name="edit_track_title">Edit track</string>
+    <string name="edit_track_cover_hint_album">Cover will apply to all songs in this album</string>
+    <string name="edit_track_cover_hint_single">Individual cover for this track</string>
+    <string name="field_song_title">Song title</string>
+    <string name="field_artist">Artist</string>
+    <string name="field_album">Album</string>
+    <string name="field_album_single_placeholder">Leave empty for a single</string>
+    <string name="action_restore_original_tags">Restore original file tags</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="edit_album_title">Edit album</string>
+    <string name="field_album_title">Album title</string>
+    <string name="field_album_artist">Album artist</string>
+    <string name="cd_selected_cover">Selected cover</string>
+    <string name="action_choose_cover">Choose cover</string>
+    <string name="action_auto_cover_selected">Auto-search selected</string>
+    <string name="action_find_auto_cover">Find auto cover</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Material 3 Expressive • colors, folders &amp; library</string>
+    <string name="settings_live_palette_title">Live interface palette</string>
+    <string name="settings_palette_status_album_active">Active palette extracted from the current track\'s cover</string>
+    <string name="settings_palette_status_album_fallback">No cover selected or found — using default palette</string>
+    <string name="settings_palette_status_system">Active Material You system palette</string>
+    <string name="settings_palette_status_default">Active default M3 Expressive palette</string>
+    <string name="settings_section_color_source">Interface color</string>
+    <string name="settings_color_album_title">From song cover</string>
+    <string name="settings_color_album_subtitle">Automatically adapts the interface to the current track\'s cover colors. Falls back to the default palette if no cover is found</string>
+    <string name="settings_color_system_title">System colors (Material You)</string>
+    <string name="settings_color_system_subtitle">Use your phone\'s dynamic wallpaper color palette</string>
+    <string name="settings_color_system_subtitle_unsupported">Requires Android 12+ (default palette is used on this version)</string>
+    <string name="settings_color_default_title">Default color</string>
+    <string name="settings_color_default_subtitle">Always use the signature Material 3 Expressive palette</string>
+    <string name="settings_section_palette_style">Cover palette style</string>
+    <string name="settings_palette_expressive">Expressive</string>
+    <string name="settings_palette_vibrant">Vibrant</string>
+    <string name="settings_palette_tonal">Tonal</string>
+    <string name="settings_section_theme_mode">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_section_language">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_russian">Russian</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_section_folders">Music import folders</string>
+    <string name="settings_folders_empty_hint">Choose folders on your device to import music from</string>
+    <string name="settings_folders_all_hint">Importing all folders (%1$d of %2$d) — uncheck unwanted ones (e.g., voice recorder)</string>
+    <string name="settings_folders_selected_hint">Selected folders for import: %1$d of %2$d</string>
+    <string name="settings_add_device_folder">Add folder from device</string>
+    <string name="settings_select_all">Select all</string>
+    <string name="settings_clear_all">Clear all</string>
+    <string name="cd_remove_folder">Remove folder</string>
+    <string name="settings_section_metadata">Covers, lyrics &amp; library</string>
+    <string name="settings_auto_fetch_title">Auto-download covers &amp; lyrics</string>
+    <string name="settings_auto_fetch_subtitle">Fetch album/track covers and synchronized lyrics by song title and artist</string>
+    <string name="settings_stat_tracks">Tracks</string>
+    <string name="settings_stat_albums">Albums</string>
+    <string name="settings_stat_artists">Artists</string>
+    <string name="settings_stat_cached_covers">Cached covers</string>
+    <string name="settings_stat_cached_lyrics">Cached lyrics</string>
+    <string name="settings_action_scan">Scan</string>
+    <string name="settings_action_files">Files</string>
+    <string name="settings_action_clear_cache">Clear auto-fetched covers &amp; lyrics cache</string>
+
+    <!-- Snackbar messages -->
+    <string name="msg_tracks_added">Tracks added: %1$d</string>
+    <string name="msg_import_failed">Could not read the selected audio files</string>
+    <string name="msg_folder_added">Folder \"%1$s\" added</string>
+    <string name="msg_folder_removed">Folder removed from import</string>
+    <string name="msg_changes_saved">Changes saved</string>
+    <string name="msg_track_and_album_cover_updated">Track and unified cover for \"%1$s\" updated</string>
+    <string name="msg_track_and_cover_updated">Track and cover updated</string>
+    <string name="msg_track_saved">Track \"%1$s\" saved</string>
+    <string name="msg_track_tags_restored">Original track tags restored</string>
+    <string name="msg_album_updated">Album \"%1$s\" updated</string>
+    <string name="msg_play_next_queued">\"%1$s\" will play next</string>
+    <string name="msg_added_to_queue">\"%1$s\" added to queue</string>
+    <string name="msg_searching_album_cover">Searching cover for \"%1$s\"…</string>
+    <string name="msg_album_cover_not_found">Cover for \"%1$s\" not found</string>
+    <string name="msg_searching_cover">Searching cover…</string>
+    <string name="msg_cover_applied_to_album">Cover applied to the whole album \"%1$s\"</string>
+    <string name="msg_cover_updated">Cover updated</string>
+    <string name="msg_cover_not_found_default_palette">Cover not found — using default palette</string>
+    <string name="msg_cache_cleared">Auto-fetched covers &amp; lyrics cache cleared</string>
+
+    <!-- Fallback metadata labels -->
+    <string name="untitled_track">Untitled</string>
+    <string name="unknown_artist">Unknown Artist</string>
+    <string name="various_artists">Various Artists</string>
+    <string name="single_album">Single</string>
+    <string name="folder_internal_storage">Internal storage</string>
+    <string name="folder_added_parent">Added folder</string>
+    <string name="folder_selected_default">Selected folder</string>
+
+    <!-- Plurals -->
+    <plurals name="track_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+
+    <plurals name="album_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+
+    <plurals name="artist_count">
+        <item quantity="one">%1$d artist</item>
+        <item quantity="other">%1$d artists</item>
+    </plurals>
+
+    <plurals name="edit_album_cover_hint">
+        <item quantity="one">Applies to %1$d track in this album</item>
+        <item quantity="other">Applies to all %1$d tracks in this album</item>
+    </plurals>
+
+    <plurals name="msg_album_and_cover_applied">
+        <item quantity="one">Album and unified cover applied to %1$d track</item>
+        <item quantity="other">Album and unified cover applied to all %1$d tracks</item>
+    </plurals>
+
+    <plurals name="msg_album_cover_updated_tracks">
+        <item quantity="one">Album cover updated for %1$d track</item>
+        <item quantity="other">Album cover updated for all %1$d tracks</item>
+    </plurals>
 </resources>

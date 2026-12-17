@@ -51,8 +51,13 @@ import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.kulykp47.m3eplayer.R
 import com.kulykp47.m3eplayer.data.model.Album
 import com.kulykp47.m3eplayer.data.model.Track
+import com.kulykp47.m3eplayer.ui.i18n.displayArtistName
+import com.kulykp47.m3eplayer.ui.i18n.displayTrackTitle
+import com.kulykp47.m3eplayer.ui.i18n.pluralStr
+import com.kulykp47.m3eplayer.ui.i18n.str
 
 /**
  * Expressive dialog for manually editing a song's title, artist, album, and cover image.
@@ -71,8 +76,10 @@ fun EditTrackDialog(
     ) -> Unit,
     onResetTags: () -> Unit
 ) {
-    var title by remember(track.contentUri) { mutableStateOf(track.title) }
-    var artist by remember(track.contentUri) { mutableStateOf(track.artist) }
+    val initialTitle = displayTrackTitle(track.title)
+    val initialArtist = displayArtistName(track.artist)
+    var title by remember(track.contentUri) { mutableStateOf(initialTitle) }
+    var artist by remember(track.contentUri) { mutableStateOf(initialArtist) }
     var album by remember(track.contentUri) {
         mutableStateOf(if (track.hasRealAlbum) track.album else "")
     }
@@ -116,7 +123,7 @@ fun EditTrackDialog(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Редактировать трек",
+                        text = str(R.string.edit_track_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -130,9 +137,9 @@ fun EditTrackDialog(
                     pickedCoverUri = pickedCoverUri,
                     resetCoverToAuto = resetCoverToAuto,
                     hintText = if (album.trim().isNotEmpty()) {
-                        "Обложка применится ко всем песням альбома"
+                        str(R.string.edit_track_cover_hint_album)
                     } else {
-                        "Индивидуальная обложка для этого трека"
+                        str(R.string.edit_track_cover_hint_single)
                     },
                     onPickCover = { imagePicker.launch("image/*") },
                     onResetCoverToAuto = {
@@ -146,7 +153,7 @@ fun EditTrackDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Название песни") },
+                    label = { Text(str(R.string.field_song_title)) },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -157,7 +164,7 @@ fun EditTrackDialog(
                 OutlinedTextField(
                     value = artist,
                     onValueChange = { artist = it },
-                    label = { Text("Исполнитель") },
+                    label = { Text(str(R.string.field_artist)) },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -168,8 +175,8 @@ fun EditTrackDialog(
                 OutlinedTextField(
                     value = album,
                     onValueChange = { album = it },
-                    label = { Text("Альбом") },
-                    placeholder = { Text("Оставьте пустым для сингла") },
+                    label = { Text(str(R.string.field_album)) },
+                    placeholder = { Text(str(R.string.field_album_single_placeholder)) },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -189,7 +196,7 @@ fun EditTrackDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Вернуть исходные теги файла")
+                        Text(str(R.string.action_restore_original_tags))
                     }
                 }
 
@@ -200,7 +207,7 @@ fun EditTrackDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Отмена")
+                        Text(str(R.string.action_cancel))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -217,7 +224,7 @@ fun EditTrackDialog(
                         enabled = title.isNotBlank(),
                         shape = CircleShape
                     ) {
-                        Text("Сохранить", fontWeight = FontWeight.Bold)
+                        Text(str(R.string.action_save), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -241,8 +248,9 @@ fun EditAlbumDialog(
         resetCoverToAuto: Boolean
     ) -> Unit
 ) {
+    val initialArtist = displayArtistName(album.artist)
     var title by remember(album.albumKey) { mutableStateOf(album.title) }
-    var artist by remember(album.albumKey) { mutableStateOf(album.artist) }
+    var artist by remember(album.albumKey) { mutableStateOf(initialArtist) }
     var pickedCoverUri by remember(album.albumKey) { mutableStateOf<Uri?>(null) }
     var resetCoverToAuto by remember(album.albumKey) { mutableStateOf(false) }
 
@@ -283,7 +291,7 @@ fun EditAlbumDialog(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Редактировать альбом",
+                        text = str(R.string.edit_album_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -295,9 +303,7 @@ fun EditAlbumDialog(
                     currentArtworkPath = currentArtworkPath,
                     pickedCoverUri = pickedCoverUri,
                     resetCoverToAuto = resetCoverToAuto,
-                    hintText = "Применится ко всем ${
-                        formatRussianCount(album.trackCount, "треку", "трекам", "трекам")
-                    } альбома",
+                    hintText = pluralStr(R.plurals.edit_album_cover_hint, album.trackCount, album.trackCount),
                     onPickCover = { imagePicker.launch("image/*") },
                     onResetCoverToAuto = {
                         pickedCoverUri = null
@@ -310,7 +316,7 @@ fun EditAlbumDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Название альбома") },
+                    label = { Text(str(R.string.field_album_title)) },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -321,7 +327,7 @@ fun EditAlbumDialog(
                 OutlinedTextField(
                     value = artist,
                     onValueChange = { artist = it },
-                    label = { Text("Исполнитель альбома") },
+                    label = { Text(str(R.string.field_album_artist)) },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -334,7 +340,7 @@ fun EditAlbumDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Отмена")
+                        Text(str(R.string.action_cancel))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -350,7 +356,7 @@ fun EditAlbumDialog(
                         enabled = title.isNotBlank(),
                         shape = CircleShape
                     ) {
-                        Text("Сохранить", fontWeight = FontWeight.Bold)
+                        Text(str(R.string.action_save), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -388,7 +394,7 @@ private fun CoverEditorSection(
                             .data(pickedCoverUri)
                             .crossfade(200)
                             .build(),
-                        contentDescription = "Выбранная обложка",
+                        contentDescription = str(R.string.cd_selected_cover),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -434,7 +440,7 @@ private fun CoverEditorSection(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Выбрать обложку")
+                Text(str(R.string.action_choose_cover))
             }
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -450,7 +456,13 @@ private fun CoverEditorSection(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(if (resetCoverToAuto) "Авто-поиск выбран" else "Найти авто-обложку")
+                Text(
+                    if (resetCoverToAuto) {
+                        str(R.string.action_auto_cover_selected)
+                    } else {
+                        str(R.string.action_find_auto_cover)
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(4.dp))

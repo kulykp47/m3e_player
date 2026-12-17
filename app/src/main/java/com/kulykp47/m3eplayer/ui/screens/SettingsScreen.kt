@@ -61,12 +61,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kulykp47.m3eplayer.R
 import com.kulykp47.m3eplayer.data.model.AlbumPaletteStyle
+import com.kulykp47.m3eplayer.data.model.AppLanguage
 import com.kulykp47.m3eplayer.data.model.AudioFolder
 import com.kulykp47.m3eplayer.data.model.ColorThemeSource
 import com.kulykp47.m3eplayer.data.model.ThemeMode
 import com.kulykp47.m3eplayer.data.model.UserSettings
-import com.kulykp47.m3eplayer.ui.components.formatRussianCount
+import com.kulykp47.m3eplayer.ui.i18n.displayFolderName
+import com.kulykp47.m3eplayer.ui.i18n.displayFolderParentPath
+import com.kulykp47.m3eplayer.ui.i18n.pluralStr
+import com.kulykp47.m3eplayer.ui.i18n.str
 import com.kulykp47.m3eplayer.ui.state.CacheStats
 
 @Composable
@@ -79,6 +84,7 @@ fun SettingsScreen(
     onColorSourceChange: (ColorThemeSource) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onPaletteStyleChange: (AlbumPaletteStyle) -> Unit,
+    onAppLanguageChange: (AppLanguage) -> Unit,
     onAutoFetchChange: (Boolean) -> Unit,
     onToggleMediaStoreFolder: (String) -> Unit,
     onSelectAllFolders: () -> Unit,
@@ -106,13 +112,13 @@ fun SettingsScreen(
         item(key = "settings_header") {
             Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
                 Text(
-                    text = "Настройки",
+                    text = str(R.string.settings_title),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = cs.onSurface
                 )
                 Text(
-                    text = "Material 3 Expressive • цвета, папки и медиатека",
+                    text = str(R.string.settings_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant
                 )
@@ -129,24 +135,24 @@ fun SettingsScreen(
 
         // Section 1: Interface Color Source (Album Art vs System Colors vs Default)
         item(key = "color_source_section") {
-            SectionTitle("Цвет интерфейса")
+            SectionTitle(str(R.string.settings_section_color_source))
             Spacer(modifier = Modifier.height(8.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ColorSourceOptionCard(
-                    title = "Из обложки песни",
-                    subtitle = "Интерфейс автоматически подстраивается под цвета обложки текущего трека. Если обложка не найдена — применяется стандартная палитра",
+                    title = str(R.string.settings_color_album_title),
+                    subtitle = str(R.string.settings_color_album_subtitle),
                     icon = Icons.Rounded.Image,
                     selected = settings.colorThemeSource == ColorThemeSource.ALBUM_ART,
                     onClick = { onColorSourceChange(ColorThemeSource.ALBUM_ART) }
                 )
 
                 ColorSourceOptionCard(
-                    title = "Цвета системы (Material You)",
+                    title = str(R.string.settings_color_system_title),
                     subtitle = if (supportsSystemDynamicColor) {
-                        "Использовать динамическую системную палитру из обоев вашего телефона"
+                        str(R.string.settings_color_system_subtitle)
                     } else {
-                        "Требуется Android 12+ (на этой версии используется стандартная палитра)"
+                        str(R.string.settings_color_system_subtitle_unsupported)
                     },
                     icon = Icons.Rounded.PhoneAndroid,
                     selected = settings.colorThemeSource == ColorThemeSource.SYSTEM,
@@ -154,8 +160,8 @@ fun SettingsScreen(
                 )
 
                 ColorSourceOptionCard(
-                    title = "Стандартный цвет",
-                    subtitle = "Всегда использовать фирменную палитру Material 3 Expressive",
+                    title = str(R.string.settings_color_default_title),
+                    subtitle = str(R.string.settings_color_default_subtitle),
                     icon = Icons.Rounded.Palette,
                     selected = settings.colorThemeSource == ColorThemeSource.DEFAULT,
                     onClick = { onColorSourceChange(ColorThemeSource.DEFAULT) }
@@ -167,7 +173,7 @@ fun SettingsScreen(
         item(key = "palette_style_section") {
             AnimatedVisibility(visible = settings.colorThemeSource == ColorThemeSource.ALBUM_ART) {
                 Column {
-                    SectionTitle("Характер палитры из обложки")
+                    SectionTitle(str(R.string.settings_section_palette_style))
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(24.dp),
@@ -181,19 +187,19 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             ExpressiveSegmentChip(
-                                label = "Expressive",
+                                label = str(R.string.settings_palette_expressive),
                                 selected = settings.albumPaletteStyle == AlbumPaletteStyle.EXPRESSIVE,
                                 onClick = { onPaletteStyleChange(AlbumPaletteStyle.EXPRESSIVE) },
                                 modifier = Modifier.weight(1f)
                             )
                             ExpressiveSegmentChip(
-                                label = "Яркая",
+                                label = str(R.string.settings_palette_vibrant),
                                 selected = settings.albumPaletteStyle == AlbumPaletteStyle.VIBRANT,
                                 onClick = { onPaletteStyleChange(AlbumPaletteStyle.VIBRANT) },
                                 modifier = Modifier.weight(1f)
                             )
                             ExpressiveSegmentChip(
-                                label = "Тональная",
+                                label = str(R.string.settings_palette_tonal),
                                 selected = settings.albumPaletteStyle == AlbumPaletteStyle.TONAL_SPOT,
                                 onClick = { onPaletteStyleChange(AlbumPaletteStyle.TONAL_SPOT) },
                                 modifier = Modifier.weight(1f)
@@ -206,7 +212,7 @@ fun SettingsScreen(
 
         // Section 2: Light / Dark / System Theme Mode
         item(key = "theme_mode_section") {
-            SectionTitle("Тема оформления")
+            SectionTitle(str(R.string.settings_section_theme_mode))
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
                 shape = RoundedCornerShape(24.dp),
@@ -220,21 +226,21 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ExpressiveSegmentChip(
-                        label = "Система",
+                        label = str(R.string.settings_theme_system),
                         icon = Icons.Rounded.SettingsBrightness,
                         selected = settings.themeMode == ThemeMode.SYSTEM,
                         onClick = { onThemeModeChange(ThemeMode.SYSTEM) },
                         modifier = Modifier.weight(1f)
                     )
                     ExpressiveSegmentChip(
-                        label = "Светлая",
+                        label = str(R.string.settings_theme_light),
                         icon = Icons.Rounded.LightMode,
                         selected = settings.themeMode == ThemeMode.LIGHT,
                         onClick = { onThemeModeChange(ThemeMode.LIGHT) },
                         modifier = Modifier.weight(1f)
                     )
                     ExpressiveSegmentChip(
-                        label = "Тёмная",
+                        label = str(R.string.settings_theme_dark),
                         icon = Icons.Rounded.DarkMode,
                         selected = settings.themeMode == ThemeMode.DARK,
                         onClick = { onThemeModeChange(ThemeMode.DARK) },
@@ -244,9 +250,46 @@ fun SettingsScreen(
             }
         }
 
-        // Section 3: Selectable Music Folders for Import
+        // Section 3: Language Switcher (System / Russian / English)
+        item(key = "language_section") {
+            SectionTitle(str(R.string.settings_section_language))
+            Spacer(modifier = Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = cs.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ExpressiveSegmentChip(
+                        label = str(R.string.settings_language_system),
+                        selected = settings.appLanguage == AppLanguage.SYSTEM,
+                        onClick = { onAppLanguageChange(AppLanguage.SYSTEM) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExpressiveSegmentChip(
+                        label = str(R.string.settings_language_russian),
+                        selected = settings.appLanguage == AppLanguage.RUSSIAN,
+                        onClick = { onAppLanguageChange(AppLanguage.RUSSIAN) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExpressiveSegmentChip(
+                        label = str(R.string.settings_language_english),
+                        selected = settings.appLanguage == AppLanguage.ENGLISH,
+                        onClick = { onAppLanguageChange(AppLanguage.ENGLISH) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // Section 4: Selectable Music Folders for Import
         item(key = "folders_section") {
-            SectionTitle("Папки для импорта песен")
+            SectionTitle(str(R.string.settings_section_folders))
             Spacer(modifier = Modifier.height(8.dp))
 
             val mediaFolders = folders.filter { !it.isSafTree }
@@ -260,11 +303,11 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
                         text = if (folders.isEmpty()) {
-                            "Выберите папки на устройстве, из которых нужно импортировать музыку"
+                            str(R.string.settings_folders_empty_hint)
                         } else if (!settings.folderFilterEnabled) {
-                            "Импортируются все папки ($enabledCount из ${folders.size}) — снимите галочки с лишних (например, диктофона)"
+                            str(R.string.settings_folders_all_hint, enabledCount, folders.size)
                         } else {
-                            "Выбрано папок для импорта: $enabledCount из ${folders.size}"
+                            str(R.string.settings_folders_selected_hint, enabledCount, folders.size)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant
@@ -283,7 +326,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Добавить папку с устройства", fontWeight = FontWeight.Bold)
+                        Text(str(R.string.settings_add_device_folder), fontWeight = FontWeight.Bold)
                     }
 
                     if (mediaFolders.isNotEmpty()) {
@@ -293,10 +336,10 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.End
                         ) {
                             TextButton(onClick = onSelectAllFolders) {
-                                Text("Выбрать все")
+                                Text(str(R.string.settings_select_all))
                             }
                             TextButton(onClick = onClearAllFolders) {
-                                Text("Снять все")
+                                Text(str(R.string.settings_clear_all))
                             }
                         }
                     }
@@ -329,9 +372,9 @@ fun SettingsScreen(
             }
         }
 
-        // Section 4: Metadata Auto-fetch & Library Management
+        // Section 5: Metadata Auto-fetch & Library Management
         item(key = "metadata_section") {
-            SectionTitle("Обложки, тексты и медиатека")
+            SectionTitle(str(R.string.settings_section_metadata))
             Spacer(modifier = Modifier.height(8.dp))
 
             Surface(
@@ -346,13 +389,13 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Автозагрузка обложек и текстов",
+                                text = str(R.string.settings_auto_fetch_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                text = "Искать обложки альбомов/треков и синхронизированные тексты по названию и исполнителю",
+                                text = str(R.string.settings_auto_fetch_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = cs.onSurfaceVariant
                             )
@@ -370,17 +413,17 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        StatMiniPill("Треки", cacheStats.trackCount, Modifier.weight(1f))
-                        StatMiniPill("Альбомы", cacheStats.albumCount, Modifier.weight(1f))
-                        StatMiniPill("Артисты", cacheStats.artistCount, Modifier.weight(1f))
+                        StatMiniPill(str(R.string.settings_stat_tracks), cacheStats.trackCount, Modifier.weight(1f))
+                        StatMiniPill(str(R.string.settings_stat_albums), cacheStats.albumCount, Modifier.weight(1f))
+                        StatMiniPill(str(R.string.settings_stat_artists), cacheStats.artistCount, Modifier.weight(1f))
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        StatMiniPill("Обложек в кэше", cacheStats.cachedCoversCount, Modifier.weight(1f))
-                        StatMiniPill("Текстов в кэше", cacheStats.cachedLyricsCount, Modifier.weight(1f))
+                        StatMiniPill(str(R.string.settings_stat_cached_covers), cacheStats.cachedCoversCount, Modifier.weight(1f))
+                        StatMiniPill(str(R.string.settings_stat_cached_lyrics), cacheStats.cachedLyricsCount, Modifier.weight(1f))
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -396,7 +439,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Сканировать")
+                            Text(str(R.string.settings_action_scan))
                         }
                         FilledTonalButton(
                             onClick = onPickAudioFiles,
@@ -405,7 +448,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Файлы")
+                            Text(str(R.string.settings_action_files))
                         }
                     }
 
@@ -418,7 +461,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Очистить кэш авто-обложек и текстов")
+                        Text(str(R.string.settings_action_clear_cache))
                     }
                 }
             }
@@ -460,16 +503,17 @@ private fun FolderSelectionRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = folder.displayName,
+                text = displayFolderName(folder.displayName),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = if (folder.isEnabled) cs.onSurface else cs.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            val countLabel = formatRussianCount(folder.trackCount, "трек", "трека", "треков")
+            val countLabel = pluralStr(R.plurals.track_count, folder.trackCount, folder.trackCount)
+            val parentLabel = displayFolderParentPath(folder.parentPath, folder.isSafTree)
             Text(
-                text = "${folder.parentPath} • $countLabel",
+                text = "$parentLabel • $countLabel",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
                 maxLines = 1,
@@ -481,7 +525,7 @@ private fun FolderSelectionRow(
             IconButton(onClick = onRemove) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Удалить папку",
+                    contentDescription = str(R.string.cd_remove_folder),
                     tint = cs.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
@@ -508,12 +552,12 @@ private fun LivePalettePreviewCard(
 
     val statusText = when (colorThemeSource) {
         ColorThemeSource.ALBUM_ART -> if (hasActiveArtworkColor) {
-            "Активна палитра из обложки текущего трека"
+            str(R.string.settings_palette_status_album_active)
         } else {
-            "Обложка не выбрана или не найдена — стандартная палитра"
+            str(R.string.settings_palette_status_album_fallback)
         }
-        ColorThemeSource.SYSTEM -> "Активна системная палитра Material You"
-        ColorThemeSource.DEFAULT -> "Активна стандартная палитра M3 Expressive"
+        ColorThemeSource.SYSTEM -> str(R.string.settings_palette_status_system)
+        ColorThemeSource.DEFAULT -> str(R.string.settings_palette_status_default)
     }
 
     Surface(
@@ -530,7 +574,7 @@ private fun LivePalettePreviewCard(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Живая палитра интерфейса",
+                    text = str(R.string.settings_live_palette_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = cs.onSurface
@@ -654,7 +698,7 @@ private fun ExpressiveSegmentChip(
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
+            modifier = Modifier.padding(vertical = 11.dp, horizontal = 6.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -666,7 +710,9 @@ private fun ExpressiveSegmentChip(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

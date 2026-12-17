@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">M3E Player</string>
+
+    <!-- Bottom navigation tabs -->
+    <string name="tab_tracks">Треки</string>
+    <string name="tab_albums">Альбомы</string>
+    <string name="tab_artists">Артисты</string>
+    <string name="tab_settings">Настройки</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome_title">Добро пожаловать в M3E Player</string>
+    <string name="onboarding_welcome_body">Откройте доступ к аудиофайлам на устройстве — плеер соберёт коллекции артистов и альбомов, подтянет обложки и синхронизированные тексты песен</string>
+    <string name="onboarding_grant_access">Разрешить доступ к музыке</string>
+    <string name="onboarding_pick_files">Выбрать файлы вручную</string>
+
+    <!-- Tracks -->
+    <string name="tracks_title">Треки</string>
+    <string name="cd_add_audio_files">Добавить аудиофайлы</string>
+    <string name="cd_rescan_library">Пересканировать</string>
+    <string name="tracks_search_placeholder">Поиск по трекам, артистам, альбомам</string>
+    <string name="cd_clear_search">Очистить</string>
+    <string name="tracks_scanning">Сканируем музыку на устройстве…</string>
+    <string name="action_play_all">Слушать все</string>
+    <string name="action_shuffle">Перемешать</string>
+    <string name="tracks_no_matches">Ничего не найдено по запросу «%1$s»</string>
+    <string name="empty_library_title">Музыка пока не найдена</string>
+    <string name="empty_library_body">Поместите MP3/FLAC/M4A треки в память телефона или выберите аудиофайлы вручную</string>
+    <string name="action_pick_audio_files">Выбрать аудиофайлы</string>
+    <string name="action_scan_again">Сканировать снова</string>
+
+    <!-- Albums -->
+    <string name="albums_title">Альбомы</string>
+    <string name="albums_empty_title">Альбомы пока не собраны</string>
+    <string name="albums_empty_body">Треки с тегом альбома автоматически объединяются в коллекции с единой обложкой</string>
+    <string name="cd_edit_album">Редактировать альбом</string>
+    <string name="cd_back">Назад</string>
+    <string name="cd_find_cover_online">Найти обложку в сети</string>
+    <string name="action_edit">Редактировать</string>
+    <string name="action_play">Слушать</string>
+
+    <!-- Artists -->
+    <string name="artists_title">Артисты</string>
+    <string name="artists_empty_title">Исполнители пока не найдены</string>
+    <string name="artists_empty_body">Добавьте музыку на устройство — плеер автоматически соберёт коллекции артистов и их альбомов</string>
+    <string name="artist_all_tracks">Все треки</string>
+
+    <!-- Now Playing -->
+    <string name="cd_collapse">Свернуть</string>
+    <string name="now_playing_tab_player">Плеер</string>
+    <string name="now_playing_tab_lyrics">Текст</string>
+    <string name="cd_queue">Очередь</string>
+    <string name="cd_more">Ещё</string>
+    <string name="menu_edit_track_and_cover">Редактировать трек и обложку</string>
+    <string name="menu_refresh_cover_online">Обновить обложку из сети</string>
+    <string name="menu_refresh_lyrics">Обновить текст песни</string>
+    <string name="cd_pause">Пауза</string>
+    <string name="cd_play">Воспроизвести</string>
+    <string name="cd_previous">Предыдущий</string>
+    <string name="cd_next">Следующий</string>
+    <string name="action_repeat_one">Повтор</string>
+
+    <!-- Synced Lyrics -->
+    <string name="lyrics_loading">Подтягиваем текст песни…</string>
+    <string name="lyrics_synced_hint">Синхронизировано • нажмите на строку</string>
+    <string name="cd_refresh_lyrics">Обновить текст</string>
+    <string name="lyrics_jump_to_current">К текущей строке</string>
+    <string name="lyrics_plain_hint">Обычный текст (без таймингов)</string>
+    <string name="lyrics_not_found_title">Текст песни не найден</string>
+    <string name="lyrics_not_found_body">Проверьте название и исполнителя трека или подключение к сети</string>
+    <string name="action_retry_search">Повторить поиск</string>
+
+    <!-- Shared components & Queue -->
+    <string name="cd_actions">Действия</string>
+    <string name="menu_play_next">Играть следующим</string>
+    <string name="menu_add_to_queue">Добавить в очередь</string>
+    <string name="menu_go_to_album">Перейти к альбому</string>
+    <string name="menu_go_to_artist">Перейти к артисту</string>
+    <string name="cd_next_track">Следующий трек</string>
+    <string name="queue_title_count">Очередь (%1$d)</string>
+    <string name="cd_remove_from_queue">Убрать из очереди</string>
+
+    <!-- Metadata edit dialogs -->
+    <string name="edit_track_title">Редактировать трек</string>
+    <string name="edit_track_cover_hint_album">Обложка применится ко всем песням альбома</string>
+    <string name="edit_track_cover_hint_single">Индивидуальная обложка для этого трека</string>
+    <string name="field_song_title">Название песни</string>
+    <string name="field_artist">Исполнитель</string>
+    <string name="field_album">Альбом</string>
+    <string name="field_album_single_placeholder">Оставьте пустым для сингла</string>
+    <string name="action_restore_original_tags">Вернуть исходные теги файла</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_save">Сохранить</string>
+    <string name="edit_album_title">Редактировать альбом</string>
+    <string name="field_album_title">Название альбома</string>
+    <string name="field_album_artist">Исполнитель альбома</string>
+    <string name="cd_selected_cover">Выбранная обложка</string>
+    <string name="action_choose_cover">Выбрать обложку</string>
+    <string name="action_auto_cover_selected">Авто-поиск выбран</string>
+    <string name="action_find_auto_cover">Найти авто-обложку</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_subtitle">Material 3 Expressive • цвета, папки и медиатека</string>
+    <string name="settings_live_palette_title">Живая палитра интерфейса</string>
+    <string name="settings_palette_status_album_active">Активна палитра из обложки текущего трека</string>
+    <string name="settings_palette_status_album_fallback">Обложка не выбрана или не найдена — стандартная палитра</string>
+    <string name="settings_palette_status_system">Активна системная палитра Material You</string>
+    <string name="settings_palette_status_default">Активна стандартная палитра M3 Expressive</string>
+    <string name="settings_section_color_source">Цвет интерфейса</string>
+    <string name="settings_color_album_title">Из обложки песни</string>
+    <string name="settings_color_album_subtitle">Интерфейс автоматически подстраивается под цвета обложки текущего трека. Если обложка не найдена — применяется стандартная палитра</string>
+    <string name="settings_color_system_title">Цвета системы (Material You)</string>
+    <string name="settings_color_system_subtitle">Использовать динамическую системную палитру из обоев вашего телефона</string>
+    <string name="settings_color_system_subtitle_unsupported">Требуется Android 12+ (на этой версии используется стандартная палитра)</string>
+    <string name="settings_color_default_title">Стандартный цвет</string>
+    <string name="settings_color_default_subtitle">Всегда использовать фирменную палитру Material 3 Expressive</string>
+    <string name="settings_section_palette_style">Характер палитры из обложки</string>
+    <string name="settings_palette_expressive">Expressive</string>
+    <string name="settings_palette_vibrant">Яркая</string>
+    <string name="settings_palette_tonal">Тональная</string>
+    <string name="settings_section_theme_mode">Тема оформления</string>
+    <string name="settings_theme_system">Система</string>
+    <string name="settings_theme_light">Светлая</string>
+    <string name="settings_theme_dark">Тёмная</string>
+    <string name="settings_section_language">Язык</string>
+    <string name="settings_language_system">Система</string>
+    <string name="settings_language_russian">Русский</string>
+    <string name="settings_language_english">Английский</string>
+    <string name="settings_section_folders">Папки для импорта песен</string>
+    <string name="settings_folders_empty_hint">Выберите папки на устройстве, из которых нужно импортировать музыку</string>
+    <string name="settings_folders_all_hint">Импортируются все папки (%1$d из %2$d) — снимите галочки с лишних (например, диктофона)</string>
+    <string name="settings_folders_selected_hint">Выбрано папок для импорта: %1$d из %2$d</string>
+    <string name="settings_add_device_folder">Добавить папку с устройства</string>
+    <string name="settings_select_all">Выбрать все</string>
+    <string name="settings_clear_all">Снять все</string>
+    <string name="cd_remove_folder">Удалить папку</string>
+    <string name="settings_section_metadata">Обложки, тексты и медиатека</string>
+    <string name="settings_auto_fetch_title">Автозагрузка обложек и текстов</string>
+    <string name="settings_auto_fetch_subtitle">Искать обложки альбомов/треков и синхронизированные тексты по названию и исполнителю</string>
+    <string name="settings_stat_tracks">Треки</string>
+    <string name="settings_stat_albums">Альбомы</string>
+    <string name="settings_stat_artists">Артисты</string>
+    <string name="settings_stat_cached_covers">Обложек в кэше</string>
+    <string name="settings_stat_cached_lyrics">Текстов в кэше</string>
+    <string name="settings_action_scan">Сканировать</string>
+    <string name="settings_action_files">Файлы</string>
+    <string name="settings_action_clear_cache">Очистить кэш авто-обложек и текстов</string>
+
+    <!-- Snackbar messages -->
+    <string name="msg_tracks_added">Добавлено треков: %1$d</string>
+    <string name="msg_import_failed">Не удалось прочитать выбранные аудиофайлы</string>
+    <string name="msg_folder_added">Папка «%1$s» добавлена</string>
+    <string name="msg_folder_removed">Папка удалена из импорта</string>
+    <string name="msg_changes_saved">Изменения сохранены</string>
+    <string name="msg_track_and_album_cover_updated">Трек и единая обложка альбома «%1$s» обновлены</string>
+    <string name="msg_track_and_cover_updated">Трек и обложка обновлены</string>
+    <string name="msg_track_saved">Данные трека «%1$s» сохранены</string>
+    <string name="msg_track_tags_restored">Исходные теги трека восстановлены</string>
+    <string name="msg_album_updated">Альбом «%1$s» обновлён</string>
+    <string name="msg_play_next_queued">«%1$s» будет следующим</string>
+    <string name="msg_added_to_queue">«%1$s» добавлен в очередь</string>
+    <string name="msg_searching_album_cover">Ищем обложку для альбома «%1$s»…</string>
+    <string name="msg_album_cover_not_found">Обложка для «%1$s» не найдена</string>
+    <string name="msg_searching_cover">Ищем обложку…</string>
+    <string name="msg_cover_applied_to_album">Обложка применена ко всему альбому «%1$s»</string>
+    <string name="msg_cover_updated">Обложка обновлена</string>
+    <string name="msg_cover_not_found_default_palette">Обложка не найдена — используется стандартная палитра</string>
+    <string name="msg_cache_cleared">Кэш авто-обложек и текстов очищен</string>
+
+    <!-- Fallback metadata labels -->
+    <string name="untitled_track">Без названия</string>
+    <string name="unknown_artist">Неизвестный исполнитель</string>
+    <string name="various_artists">Разные исполнители</string>
+    <string name="single_album">Сингл</string>
+    <string name="folder_internal_storage">Внутренняя память</string>
+    <string name="folder_added_parent">Добавленная папка</string>
+    <string name="folder_selected_default">Выбранная папка</string>
+
+    <!-- Plurals -->
+    <plurals name="track_count">
+        <item quantity="one">%1$d трек</item>
+        <item quantity="few">%1$d трека</item>
+        <item quantity="many">%1$d треков</item>
+        <item quantity="other">%1$d треков</item>
+    </plurals>
+
+    <plurals name="album_count">
+        <item quantity="one">%1$d альбом</item>
+        <item quantity="few">%1$d альбома</item>
+        <item quantity="many">%1$d альбомов</item>
+        <item quantity="other">%1$d альбомов</item>
+    </plurals>
+
+    <plurals name="artist_count">
+        <item quantity="one">%1$d артист</item>
+        <item quantity="few">%1$d артиста</item>
+        <item quantity="many">%1$d артистов</item>
+        <item quantity="other">%1$d артистов</item>
+    </plurals>
+
+    <plurals name="edit_album_cover_hint">
+        <item quantity="one">Применится к %1$d треку альбома</item>
+        <item quantity="few">Применится ко всем %1$d трекам альбома</item>
+        <item quantity="many">Применится ко всем %1$d трекам альбома</item>
+        <item quantity="other">Применится ко всем %1$d трекам альбома</item>
+    </plurals>
+
+    <plurals name="msg_album_and_cover_applied">
+        <item quantity="one">Альбом и единая обложка применены к %1$d треку</item>
+        <item quantity="few">Альбом и единая обложка применены ко всем %1$d трекам</item>
+        <item quantity="many">Альбом и единая обложка применены ко всем %1$d трекам</item>
+        <item quantity="other">Альбом и единая обложка применены ко всем %1$d трекам</item>
+    </plurals>
+
+    <plurals name="msg_album_cover_updated_tracks">
+        <item quantity="one">Обложка альбома обновлена для %1$d трека</item>
+        <item quantity="few">Обложка альбома обновлена для всех %1$d треков</item>
+        <item quantity="many">Обложка альбома обновлена для всех %1$d треков</item>
+        <item quantity="other">Обложка альбома обновлена для всех %1$d треков</item>
+    </plurals>
+</resources>

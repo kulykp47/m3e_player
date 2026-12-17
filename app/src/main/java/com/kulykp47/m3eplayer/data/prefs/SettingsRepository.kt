@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kulykp47.m3eplayer.data.model.AlbumPaletteStyle
+import com.kulykp47.m3eplayer.data.model.AppLanguage
 import com.kulykp47.m3eplayer.data.model.ColorThemeSource
 import com.kulykp47.m3eplayer.data.model.ThemeMode
 import com.kulykp47.m3eplayer.data.model.UserSettings
@@ -25,6 +26,7 @@ class SettingsRepository(private val context: Context) {
         val COLOR_THEME_SOURCE = stringPreferencesKey("color_theme_source")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ALBUM_PALETTE_STYLE = stringPreferencesKey("album_palette_style")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
         val AUTO_FETCH_METADATA = booleanPreferencesKey("auto_fetch_metadata")
         val FOLDER_FILTER_ENABLED = booleanPreferencesKey("folder_filter_enabled")
         val SELECTED_FOLDERS = stringSetPreferencesKey("selected_folders")
@@ -41,6 +43,9 @@ class SettingsRepository(private val context: Context) {
             albumPaletteStyle = prefs[Keys.ALBUM_PALETTE_STYLE]
                 ?.let { runCatching { AlbumPaletteStyle.valueOf(it) }.getOrNull() }
                 ?: AlbumPaletteStyle.EXPRESSIVE,
+            appLanguage = prefs[Keys.APP_LANGUAGE]
+                ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+                ?: AppLanguage.SYSTEM,
             autoFetchMetadata = prefs[Keys.AUTO_FETCH_METADATA] ?: true,
             folderFilterEnabled = prefs[Keys.FOLDER_FILTER_ENABLED] ?: false,
             selectedFolders = prefs[Keys.SELECTED_FOLDERS] ?: emptySet()
@@ -57,6 +62,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAlbumPaletteStyle(style: AlbumPaletteStyle) {
         context.settingsDataStore.edit { it[Keys.ALBUM_PALETTE_STYLE] = style.name }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        context.settingsDataStore.edit { it[Keys.APP_LANGUAGE] = language.name }
     }
 
     suspend fun setAutoFetchMetadata(enabled: Boolean) {

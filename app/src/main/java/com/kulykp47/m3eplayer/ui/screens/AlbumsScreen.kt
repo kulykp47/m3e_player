@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kulykp47.m3eplayer.R
 import com.kulykp47.m3eplayer.data.model.Album
 import com.kulykp47.m3eplayer.data.model.PlaybackState
 import com.kulykp47.m3eplayer.data.model.Track
@@ -57,7 +58,9 @@ import com.kulykp47.m3eplayer.data.repository.ResolvedArtwork
 import com.kulykp47.m3eplayer.ui.components.AlbumArtImage
 import com.kulykp47.m3eplayer.ui.components.TrackRow
 import com.kulykp47.m3eplayer.ui.components.formatDurationMs
-import com.kulykp47.m3eplayer.ui.components.formatRussianCount
+import com.kulykp47.m3eplayer.ui.i18n.displayArtistName
+import com.kulykp47.m3eplayer.ui.i18n.pluralStr
+import com.kulykp47.m3eplayer.ui.i18n.str
 
 @Composable
 fun AlbumsScreen(
@@ -85,13 +88,13 @@ fun AlbumsScreen(
         item(span = { GridItemSpan(2) }, key = "albums_header") {
             Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
                 Text(
-                    text = "Альбомы",
+                    text = str(R.string.albums_title),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = cs.onSurface
                 )
                 Text(
-                    text = formatRussianCount(albums.size, "альбом", "альбома", "альбомов"),
+                    text = pluralStr(R.plurals.album_count, albums.size, albums.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant
                 )
@@ -130,14 +133,14 @@ fun AlbumsScreen(
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "Альбомы пока не собраны",
+                            text = str(R.string.albums_empty_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Треки с тегом альбома автоматически объединяются в коллекции с единой обложкой",
+                            text = str(R.string.albums_empty_body),
                             style = MaterialTheme.typography.bodyMedium,
                             color = cs.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -205,7 +208,7 @@ fun AlbumGridCard(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Редактировать альбом",
+                                contentDescription = str(R.string.cd_edit_album),
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -219,7 +222,7 @@ fun AlbumGridCard(
                         .padding(8.dp)
                 ) {
                     Text(
-                        text = formatRussianCount(album.trackCount, "трек", "трека", "треков"),
+                        text = pluralStr(R.plurals.track_count, album.trackCount, album.trackCount),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = cs.onSurface,
@@ -241,7 +244,7 @@ fun AlbumGridCard(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = album.artist,
+                text = displayArtistName(album.artist),
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
                 maxLines = 1,
@@ -285,7 +288,7 @@ fun AlbumDetailScreen(
                     onClick = onBack,
                     shape = CircleShape
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.cd_back))
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -295,7 +298,7 @@ fun AlbumDetailScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ImageSearch,
-                            contentDescription = "Найти обложку в сети"
+                            contentDescription = str(R.string.cd_find_cover_online)
                         )
                     }
                     FilledTonalButton(
@@ -308,7 +311,7 @@ fun AlbumDetailScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Редактировать")
+                        Text(str(R.string.action_edit))
                     }
                 }
             }
@@ -360,7 +363,7 @@ fun AlbumDetailScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = album.artist,
+                            text = displayArtistName(album.artist),
                             style = MaterialTheme.typography.labelLarge,
                             color = cs.onSecondaryContainer
                         )
@@ -369,9 +372,10 @@ fun AlbumDetailScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                val tracksLabel = pluralStr(R.plurals.track_count, album.trackCount, album.trackCount)
                 val metaParts = buildList {
                     if (album.year > 0) add(album.year.toString())
-                    add(formatRussianCount(album.trackCount, "трек", "трека", "треков"))
+                    add(tracksLabel)
                     add(formatDurationMs(album.totalDurationMs))
                 }
                 Text(
@@ -394,7 +398,7 @@ fun AlbumDetailScreen(
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Слушать", fontWeight = FontWeight.Bold)
+                        Text(str(R.string.action_play), fontWeight = FontWeight.Bold)
                     }
                     FilledTonalButton(
                         onClick = {
@@ -408,7 +412,7 @@ fun AlbumDetailScreen(
                     ) {
                         Icon(Icons.Rounded.Shuffle, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Перемешать", fontWeight = FontWeight.Bold)
+                        Text(str(R.string.action_shuffle), fontWeight = FontWeight.Bold)
                     }
                 }
             }

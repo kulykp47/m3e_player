@@ -1,6 +1,7 @@
 package com.kulykp47.m3eplayer.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -59,28 +60,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kulykp47.m3eplayer.R
 import com.kulykp47.m3eplayer.data.model.Album
 import com.kulykp47.m3eplayer.data.model.Track
 import com.kulykp47.m3eplayer.ui.components.EditAlbumDialog
 import com.kulykp47.m3eplayer.ui.components.EditTrackDialog
 import com.kulykp47.m3eplayer.ui.components.MiniPlayerBar
+import com.kulykp47.m3eplayer.ui.i18n.LocalAppResources
+import com.kulykp47.m3eplayer.ui.i18n.resolve
+import com.kulykp47.m3eplayer.ui.i18n.str
 import com.kulykp47.m3eplayer.ui.state.MainViewModel
 
 enum class MainTab(
-    val label: String,
+    @get:StringRes val labelRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    TRACKS("Треки", Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
-    ALBUMS("Альбомы", Icons.Rounded.Album, Icons.Outlined.Album),
-    ARTISTS("Артисты", Icons.Rounded.Person, Icons.Outlined.Person),
-    SETTINGS("Настройки", Icons.Rounded.Settings, Icons.Outlined.Settings)
+    TRACKS(R.string.tab_tracks, Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
+    ALBUMS(R.string.tab_albums, Icons.Rounded.Album, Icons.Outlined.Album),
+    ARTISTS(R.string.tab_artists, Icons.Rounded.Person, Icons.Outlined.Person),
+    SETTINGS(R.string.tab_settings, Icons.Rounded.Settings, Icons.Outlined.Settings)
 }
 
 private sealed interface DetailRoute {
@@ -111,6 +118,7 @@ fun MainScreen(
     val activeArtworkSeed by viewModel.activeArtworkSeedColorArgb.collectAsStateWithLifecycle()
     val cacheStats by viewModel.cacheStats.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
+    val appResources = LocalAppResources.current
 
     var selectedTab by remember { mutableStateOf(MainTab.TRACKS) }
     val detailStack = remember { mutableStateListOf<DetailRoute>() }
@@ -121,7 +129,7 @@ fun MainScreen(
 
     LaunchedEffect(snackbarMessage) {
         snackbarMessage?.let { msg ->
-            snackbarHostState.showSnackbar(msg)
+            snackbarHostState.showSnackbar(msg.resolve(appResources))
             viewModel.clearSnackbar()
         }
     }
@@ -163,6 +171,7 @@ fun MainScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     AnimatedVisibility(
                         visible = hasActiveTrack,
+                        modifier = Modifier.clipToBounds(),
                         enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
                         exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
                     ) {
@@ -172,7 +181,8 @@ fun MainScreen(
                             artworkPath = currentTrack?.let { artworkMap[it.artworkKey]?.localPath },
                             onExpand = { viewModel.setNowPlayingExpanded(true) },
                             onTogglePlayPause = viewModel::togglePlayPause,
-                            onSkipNext = viewModel::skipNext
+                            onSkipNext = viewModel::skipNext,
+                            onDismiss = viewModel::dismissPlayback
                         )
                     }
 
@@ -180,7 +190,9 @@ fun MainScreen(
                     Surface(
                         color = cs.surfaceContainer,
                         contentColor = cs.onSurface,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .zIndex(1f)
                     ) {
                         Box(
                             modifier = Modifier
@@ -194,6 +206,7 @@ fun MainScreen(
                             ) {
                                 MainTab.entries.forEach { tab ->
                                     val isSelected = selectedTab == tab && detailStack.isEmpty()
+                                    val tabLabel = str(tab.labelRes)
                                     ShortNavigationBarItem(
                                         selected = isSelected,
                                         onClick = {
@@ -203,12 +216,12 @@ fun MainScreen(
                                         icon = {
                                             Icon(
                                                 imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = tab.label
+                                                contentDescription = tabLabel
                                             )
                                         },
                                         label = {
                                             Text(
-                                                text = tab.label,
+                                                text = tabLabel,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                             )
                                         }
@@ -339,6 +352,7 @@ fun MainScreen(
                                     onColorSourceChange = viewModel::setColorThemeSource,
                                     onThemeModeChange = viewModel::setThemeMode,
                                     onPaletteStyleChange = viewModel::setAlbumPaletteStyle,
+                                    onAppLanguageChange = viewModel::setAppLanguage,
                                     onAutoFetchChange = viewModel::setAutoFetchMetadata,
                                     onToggleMediaStoreFolder = viewModel::toggleMediaStoreFolder,
                                     onSelectAllFolders = viewModel::selectAllMediaStoreFolders,
@@ -382,7 +396,7 @@ fun MainScreen(
                 onSkipNext = viewModel::skipNext,
                 onSkipPrevious = viewModel::skipPrevious,
                 onToggleShuffle = viewModel::toggleShuffle,
-                onCycleRepeat = viewModel::cycleRepeatMode,
+                onToggleRepeatOne = viewModel::toggleRepeatOne,
                 onRefreshArtwork = viewModel::refreshCurrentTrackArtwork,
                 onRefreshLyrics = viewModel::refreshCurrentLyrics,
                 onJumpToQueueIndex = viewModel::jumpToQueueIndex,
@@ -487,7 +501,7 @@ private fun PermissionOnboardingScreen(
                 Spacer(modifier = Modifier.height(22.dp))
 
                 Text(
-                    text = "Добро пожаловать в M3E Player",
+                    text = str(R.string.onboarding_welcome_title),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
@@ -497,7 +511,7 @@ private fun PermissionOnboardingScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "Откройте доступ к аудиофайлам на устройстве — плеер соберёт коллекции артистов и альбомов, подтянет обложки и синхронизированные тексты песен",
+                    text = str(R.string.onboarding_welcome_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -514,7 +528,7 @@ private fun PermissionOnboardingScreen(
                 ) {
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Разрешить доступ к музыке", fontWeight = FontWeight.Bold)
+                    Text(str(R.string.onboarding_grant_access), fontWeight = FontWeight.Bold)
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -528,7 +542,7 @@ private fun PermissionOnboardingScreen(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Выбрать файлы вручную", fontWeight = FontWeight.SemiBold)
+                    Text(str(R.string.onboarding_pick_files), fontWeight = FontWeight.SemiBold)
                 }
             }
         }

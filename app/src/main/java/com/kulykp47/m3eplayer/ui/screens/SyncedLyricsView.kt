@@ -59,9 +59,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kulykp47.m3eplayer.R
 import com.kulykp47.m3eplayer.data.local.MetadataNormalizer
 import com.kulykp47.m3eplayer.data.model.LyricsData
 import com.kulykp47.m3eplayer.data.model.LyricsStatus
+import com.kulykp47.m3eplayer.ui.i18n.str
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -89,7 +91,7 @@ fun SyncedLyricsView(
                     ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Подтягиваем текст песни...",
+                        text = str(R.string.lyrics_loading),
                         style = MaterialTheme.typography.titleMedium,
                         color = cs.onSurfaceVariant
                     )
@@ -187,7 +189,7 @@ fun SyncedLyricsView(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Синхронизировано • нажмите на строку",
+                                    text = str(R.string.lyrics_synced_hint),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = cs.onPrimaryContainer
                                 )
@@ -197,7 +199,7 @@ fun SyncedLyricsView(
                         IconButton(onClick = onRefreshLyrics) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Обновить текст",
+                                contentDescription = str(R.string.cd_refresh_lyrics),
                                 tint = cs.onSurfaceVariant
                             )
                         }
@@ -306,7 +308,7 @@ fun SyncedLyricsView(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("К текущей строке")
+                        Text(str(R.string.lyrics_jump_to_current))
                     }
                 }
             }
@@ -337,7 +339,7 @@ fun SyncedLyricsView(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Обычный текст (без таймингов)",
+                                text = str(R.string.lyrics_plain_hint),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = cs.onSecondaryContainer
                             )
@@ -347,7 +349,7 @@ fun SyncedLyricsView(
                     IconButton(onClick = onRefreshLyrics) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Обновить текст",
+                            contentDescription = str(R.string.cd_refresh_lyrics),
                             tint = cs.onSurfaceVariant
                         )
                     }
@@ -397,14 +399,14 @@ fun SyncedLyricsView(
                     }
                     Spacer(modifier = Modifier.height(18.dp))
                     Text(
-                        text = "Текст песни не найден",
+                        text = str(R.string.lyrics_not_found_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Проверьте название и исполнителя трека или подключение к сети",
+                        text = str(R.string.lyrics_not_found_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -416,7 +418,7 @@ fun SyncedLyricsView(
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Повторить поиск")
+                        Text(str(R.string.action_retry_search))
                     }
                 }
             }

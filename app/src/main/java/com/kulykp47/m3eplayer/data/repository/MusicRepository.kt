@@ -196,7 +196,9 @@ class MusicRepository(
         val trimmedTitle = newTitle.trim().ifBlank { track.title }
         val trimmedArtist = newArtist.trim().ifBlank { track.artist }
         val trimmedAlbum = newAlbum.trim()
-        val albumValue = if (trimmedAlbum.equals("Сингл", ignoreCase = true)) "" else trimmedAlbum
+        val albumValue = if (trimmedAlbum.equals("Сингл", ignoreCase = true) ||
+            trimmedAlbum.equals("Single", ignoreCase = true)
+        ) "" else trimmedAlbum
 
         val effectiveAlbumArtist = if (MetadataNormalizer.isRealAlbumName(albumValue)) {
             MetadataNormalizer.extractPrimaryArtist(trimmedArtist)
@@ -269,7 +271,8 @@ class MusicRepository(
             val existing = database.trackOverrideDao().getByUri(track.contentUri)
             val trackArtistNorm = MetadataNormalizer.normalizeKey(MetadataNormalizer.extractPrimaryArtist(track.artist))
             val shouldUpdateTrackArtist = trackArtistNorm == oldArtistNorm ||
-                track.artist.equals("Неизвестный исполнитель", ignoreCase = true)
+                track.artist.equals("Неизвестный исполнитель", ignoreCase = true) ||
+                track.artist.equals("Unknown Artist", ignoreCase = true)
 
             TrackOverrideEntity(
                 contentUri = track.contentUri,

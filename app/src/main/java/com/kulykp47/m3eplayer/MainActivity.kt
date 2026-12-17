@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kulykp47.m3eplayer.ui.i18n.ProvideAppLocale
 import com.kulykp47.m3eplayer.ui.screens.MainScreen
 import com.kulykp47.m3eplayer.ui.state.MainViewModel
 import com.kulykp47.m3eplayer.ui.theme.M3EPlayerTheme
@@ -88,13 +89,15 @@ class MainActivity : ComponentActivity() {
                 settings = settings,
                 activeArtworkSeedArgb = activeSeedArgb
             ) {
-                MainScreen(
-                    viewModel = viewModel,
-                    hasAudioPermission = hasAudioPermission,
-                    onRequestAudioPermission = ::requestAudioAndNotificationPermissions,
-                    onPickAudioFiles = { pickAudioFilesLauncher.launch(arrayOf("audio/*")) },
-                    onPickMusicFolder = { pickMusicFolderLauncher.launch(null) }
-                )
+                ProvideAppLocale(appLanguage = settings.appLanguage) {
+                    MainScreen(
+                        viewModel = viewModel,
+                        hasAudioPermission = hasAudioPermission,
+                        onRequestAudioPermission = ::requestAudioAndNotificationPermissions,
+                        onPickAudioFiles = { pickAudioFilesLauncher.launch(arrayOf("audio/*")) },
+                        onPickMusicFolder = { pickMusicFolderLauncher.launch(null) }
+                    )
+                }
             }
         }
     }

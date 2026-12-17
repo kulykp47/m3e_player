@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kulykp47.m3eplayer.R
 import com.kulykp47.m3eplayer.data.model.Album
 import com.kulykp47.m3eplayer.data.model.Artist
 import com.kulykp47.m3eplayer.data.model.PlaybackState
@@ -53,7 +54,9 @@ import com.kulykp47.m3eplayer.data.model.Track
 import com.kulykp47.m3eplayer.data.repository.ResolvedArtwork
 import com.kulykp47.m3eplayer.ui.components.ExpressiveArtistAvatar
 import com.kulykp47.m3eplayer.ui.components.TrackRow
-import com.kulykp47.m3eplayer.ui.components.formatRussianCount
+import com.kulykp47.m3eplayer.ui.i18n.displayArtistName
+import com.kulykp47.m3eplayer.ui.i18n.pluralStr
+import com.kulykp47.m3eplayer.ui.i18n.str
 
 @Composable
 fun ArtistsScreen(
@@ -80,13 +83,13 @@ fun ArtistsScreen(
         item(span = { GridItemSpan(2) }, key = "artists_header") {
             Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
                 Text(
-                    text = "Артисты",
+                    text = str(R.string.artists_title),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = cs.onSurface
                 )
                 Text(
-                    text = formatRussianCount(artists.size, "артист", "артиста", "артистов"),
+                    text = pluralStr(R.plurals.artist_count, artists.size, artists.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant
                 )
@@ -125,14 +128,14 @@ fun ArtistsScreen(
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "Исполнители пока не найдены",
+                            text = str(R.string.artists_empty_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Добавьте музыку на устройство — плеер автоматически соберёт коллекции артистов и их альбомов",
+                            text = str(R.string.artists_empty_body),
                             style = MaterialTheme.typography.bodyMedium,
                             color = cs.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -144,6 +147,7 @@ fun ArtistsScreen(
             items(artists, key = { it.artistKey }) { artist ->
                 val resolvedPortrait = artistImages[artist.artistKey]
                     ?: artist.representativeArtworkKey?.let { artworkMap[it]?.localPath }
+                val artistDisplayName = displayArtistName(artist.name)
 
                 Surface(
                     shape = RoundedCornerShape(26.dp),
@@ -159,7 +163,7 @@ fun ArtistsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         ExpressiveArtistAvatar(
-                            artistName = artist.name,
+                            artistName = artistDisplayName,
                             imagePath = resolvedPortrait,
                             seed = artist.artistKey,
                             modifier = Modifier
@@ -167,7 +171,7 @@ fun ArtistsScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = artist.name,
+                            text = artistDisplayName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = cs.onSurface,
@@ -176,13 +180,11 @@ fun ArtistsScreen(
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(3.dp))
-                        val subtitle = buildString {
-                            if (artist.albumCount > 0) {
-                                append(formatRussianCount(artist.albumCount, "альбом", "альбома", "альбомов"))
-                                append(" • ")
-                            }
-                            append(formatRussianCount(artist.trackCount, "трек", "трека", "треков"))
-                        }
+                        val albumsLabel = if (artist.albumCount > 0) {
+                            pluralStr(R.plurals.album_count, artist.albumCount, artist.albumCount)
+                        } else null
+                        val tracksLabel = pluralStr(R.plurals.track_count, artist.trackCount, artist.trackCount)
+                        val subtitle = if (albumsLabel != null) "$albumsLabel • $tracksLabel" else tracksLabel
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
@@ -215,6 +217,7 @@ fun ArtistDetailScreen(
     val cs = MaterialTheme.colorScheme
     val resolvedPortrait = artistPortraitPath
         ?: artist.representativeArtworkKey?.let { artworkMap[it]?.localPath }
+    val artistDisplayName = displayArtistName(artist.name)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -231,7 +234,7 @@ fun ArtistDetailScreen(
                     onClick = onBack,
                     shape = CircleShape
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.cd_back))
                 }
             }
         }
@@ -244,26 +247,25 @@ fun ArtistDetailScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 ExpressiveArtistAvatar(
-                    artistName = artist.name,
+                    artistName = artistDisplayName,
                     imagePath = resolvedPortrait,
                     seed = artist.artistKey,
                     modifier = Modifier.size(168.dp)
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = artist.name,
+                    text = artistDisplayName,
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
                     color = cs.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                val stats = buildList {
-                    if (artist.albumCount > 0) {
-                        add(formatRussianCount(artist.albumCount, "альбом", "альбома", "альбомов"))
-                    }
-                    add(formatRussianCount(artist.trackCount, "трек", "трека", "треков"))
-                }.joinToString(" • ")
+                val albumsLabel = if (artist.albumCount > 0) {
+                    pluralStr(R.plurals.album_count, artist.albumCount, artist.albumCount)
+                } else null
+                val tracksLabel = pluralStr(R.plurals.track_count, artist.trackCount, artist.trackCount)
+                val stats = listOfNotNull(albumsLabel, tracksLabel).joinToString(" • ")
                 Text(
                     text = stats,
                     style = MaterialTheme.typography.bodyMedium,
@@ -284,7 +286,7 @@ fun ArtistDetailScreen(
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Слушать", fontWeight = FontWeight.Bold)
+                        Text(str(R.string.action_play), fontWeight = FontWeight.Bold)
                     }
                     FilledTonalButton(
                         onClick = {
@@ -298,7 +300,7 @@ fun ArtistDetailScreen(
                     ) {
                         Icon(Icons.Rounded.Shuffle, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Перемешать", fontWeight = FontWeight.Bold)
+                        Text(str(R.string.action_shuffle), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -308,7 +310,7 @@ fun ArtistDetailScreen(
             item(key = "artist_albums_section") {
                 Column(modifier = Modifier.padding(top = 18.dp, bottom = 8.dp)) {
                     Text(
-                        text = "Альбомы",
+                        text = str(R.string.albums_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
@@ -332,7 +334,7 @@ fun ArtistDetailScreen(
 
         item(key = "artist_tracks_header") {
             Text(
-                text = "Все треки",
+                text = str(R.string.artist_all_tracks),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp)

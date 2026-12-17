@@ -1,5 +1,6 @@
 package com.kulykp47.m3eplayer.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,6 +18,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +42,6 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
@@ -60,15 +61,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -79,9 +81,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -89,9 +94,14 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.kulykp47.m3eplayer.R
 import com.kulykp47.m3eplayer.data.model.PlaybackState
 import com.kulykp47.m3eplayer.data.model.Track
 import com.kulykp47.m3eplayer.data.repository.ResolvedArtwork
+import com.kulykp47.m3eplayer.ui.i18n.displayArtistName
+import com.kulykp47.m3eplayer.ui.i18n.displayTrackTitle
+import com.kulykp47.m3eplayer.ui.i18n.str
+import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
@@ -107,18 +117,6 @@ fun formatDurationMs(durationMs: Long): String {
     } else {
         "%d:%02d".format(minutes, seconds)
     }
-}
-
-fun formatRussianCount(count: Int, one: String, few: String, many: String): String {
-    val mod100 = abs(count) % 100
-    val mod10 = abs(count) % 10
-    val word = when {
-        mod100 in 11..14 -> many
-        mod10 == 1 -> one
-        mod10 in 2..4 -> few
-        else -> many
-    }
-    return "$count $word"
 }
 
 @Composable
@@ -464,7 +462,7 @@ fun MorphingPlayPauseButton(
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (isPlaying) "Пауза" else "Воспроизвести",
+                contentDescription = if (isPlaying) str(R.string.cd_pause) else str(R.string.cd_play),
                 modifier = Modifier.size(36.dp)
             )
         }
@@ -541,6 +539,8 @@ fun TrackRow(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
+    val trackTitle = displayTrackTitle(track.title)
+    val trackArtist = displayArtistName(track.artist)
     val containerColor = if (isCurrent) {
         cs.primaryContainer.copy(alpha = 0.55f)
     } else {
@@ -608,7 +608,7 @@ fun TrackRow(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = track.title,
+                    text = trackTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
                     color = if (isCurrent) cs.primary else cs.onSurface,
@@ -617,9 +617,9 @@ fun TrackRow(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 val subtitle = if (track.hasRealAlbum) {
-                    "${track.artist} • ${track.album}"
+                    "$trackArtist • ${track.album}"
                 } else {
-                    track.artist
+                    trackArtist
                 }
                 Text(
                     text = subtitle,
@@ -642,7 +642,7 @@ fun TrackRow(
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "Действия",
+                        contentDescription = str(R.string.cd_actions),
                         tint = cs.onSurfaceVariant
                     )
                 }
@@ -652,7 +652,7 @@ fun TrackRow(
                     shape = RoundedCornerShape(20.dp)
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Играть следующим") },
+                        text = { Text(str(R.string.menu_play_next)) },
                         leadingIcon = { Icon(Icons.Rounded.QueuePlayNext, null) },
                         onClick = {
                             menuExpanded = false
@@ -660,7 +660,7 @@ fun TrackRow(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Добавить в очередь") },
+                        text = { Text(str(R.string.menu_add_to_queue)) },
                         leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
                         onClick = {
                             menuExpanded = false
@@ -669,7 +669,7 @@ fun TrackRow(
                     )
                     if (onOpenAlbum != null && track.hasRealAlbum) {
                         DropdownMenuItem(
-                            text = { Text("Перейти к альбому") },
+                            text = { Text(str(R.string.menu_go_to_album)) },
                             leadingIcon = { Icon(Icons.Rounded.Album, null) },
                             onClick = {
                                 menuExpanded = false
@@ -679,7 +679,7 @@ fun TrackRow(
                     }
                     if (onOpenArtist != null) {
                         DropdownMenuItem(
-                            text = { Text("Перейти к артисту") },
+                            text = { Text(str(R.string.menu_go_to_artist)) },
                             leadingIcon = { Icon(Icons.Rounded.Person, null) },
                             onClick = {
                                 menuExpanded = false
@@ -689,7 +689,7 @@ fun TrackRow(
                     }
                     if (onEditTrack != null) {
                         DropdownMenuItem(
-                            text = { Text("Редактировать трек и обложку") },
+                            text = { Text(str(R.string.menu_edit_track_and_cover)) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                             onClick = {
                                 menuExpanded = false
@@ -710,10 +710,16 @@ fun MiniPlayerBar(
     onExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val track = playbackState.currentTrack ?: return
     val cs = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val trackTitle = displayTrackTitle(track.title)
+    val trackArtist = displayArtistName(track.artist)
+
     val progress = if (playbackState.durationMs > 0L) {
         (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
@@ -724,96 +730,189 @@ fun MiniPlayerBar(
         label = "mini_play_corner"
     )
 
-    Surface(
-        shape = RoundedCornerShape(26.dp),
-        color = cs.surfaceContainerHigh,
-        tonalElevation = 6.dp,
-        shadowElevation = 6.dp,
+    val dismissThresholdPx = with(density) { 46.dp.toPx() }
+    val minFlingOffsetPx = with(density) { 14.dp.toPx() }
+    val flingVelocityThresholdPx = with(density) { 520.dp.toPx() }
+    val dismissExitPx = with(density) { 112.dp.toPx() }
+
+    val offsetY = remember { Animatable(0f) }
+    var isDismissing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(track.id) {
+        isDismissing = false
+        offsetY.snapTo(0f)
+    }
+
+    val dragFraction = (offsetY.value / dismissThresholdPx).coerceIn(0f, 1.5f)
+    val dragAlpha = (1f - dragFraction * 0.65f).coerceIn(0f, 1f)
+    val dragScale = (1f - dragFraction * 0.035f).coerceIn(0.94f, 1f)
+
+    // Gesture listener sits on a non-translated outer Box so pointer positions and fling velocity
+    // remain accurate without feedback from translationY.
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .clickable(onClick = onExpand)
-    ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AlbumArtImage(
-                    localPath = artworkPath,
-                    contentDescription = track.album,
-                    shape = RoundedCornerShape(16.dp),
-                    iconSize = 20.dp,
-                    modifier = Modifier.size(48.dp)
+            .pointerInput(track.id) {
+                val velocityTracker = VelocityTracker()
+                var cumulativeDragY = 0f
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        velocityTracker.resetTracking()
+                        cumulativeDragY = offsetY.value
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        if (isDismissing) return@detectVerticalDragGestures
+                        if (dragAmount > 0f || offsetY.value > 0f) {
+                            change.consume()
+                            cumulativeDragY = (cumulativeDragY + dragAmount).coerceAtLeast(0f)
+                            velocityTracker.addPosition(change.uptimeMillis, Offset(0f, cumulativeDragY))
+                            val target = cumulativeDragY
+                            scope.launch { offsetY.snapTo(target) }
+                        }
+                    },
+                    onDragCancel = {
+                        if (!isDismissing) {
+                            scope.launch {
+                                offsetY.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium
+                                    )
+                                )
+                            }
+                        }
+                    },
+                    onDragEnd = {
+                        if (isDismissing) return@detectVerticalDragGestures
+                        val velocityY = velocityTracker.calculateVelocity().y
+                        val shouldDismiss = offsetY.value >= dismissThresholdPx ||
+                            (velocityY >= flingVelocityThresholdPx && offsetY.value >= minFlingOffsetPx)
+                        if (shouldDismiss) {
+                            isDismissing = true
+                            scope.launch {
+                                offsetY.animateTo(
+                                    targetValue = dismissExitPx,
+                                    animationSpec = tween(durationMillis = 130)
+                                )
+                                onDismiss()
+                            }
+                        } else {
+                            scope.launch {
+                                offsetY.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium
+                                    )
+                                )
+                            }
+                        }
+                    }
                 )
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onSurface,
-                        maxLines = 1,
-                        modifier = Modifier.basicMarquee()
-                    )
-                    Text(
-                        text = track.artist,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            }
+    ) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = cs.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            shadowElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .graphicsLayer {
+                    translationY = offsetY.value
+                    alpha = dragAlpha
+                    scaleX = dragScale
+                    scaleY = dragScale
                 }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Surface(
-                    onClick = onTogglePlayPause,
-                    shape = RoundedCornerShape(buttonCorner),
-                    color = cs.primaryContainer,
-                    contentColor = cs.onPrimaryContainer,
-                    modifier = Modifier.size(44.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .clickable(onClick = onExpand)
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    AlbumArtImage(
+                        localPath = artworkPath,
+                        contentDescription = track.album,
+                        shape = RoundedCornerShape(16.dp),
+                        iconSize = 20.dp,
+                        modifier = Modifier.size(48.dp)
+                    )
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = trackTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurface,
+                            maxLines = 1,
+                            modifier = Modifier.basicMarquee()
+                        )
+                        Text(
+                            text = trackArtist,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Surface(
+                        onClick = onTogglePlayPause,
+                        shape = RoundedCornerShape(buttonCorner),
+                        color = cs.primaryContainer,
+                        contentColor = cs.onPrimaryContainer,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (playbackState.isPlaying) {
+                                    str(R.string.cd_pause)
+                                } else {
+                                    str(R.string.cd_play)
+                                },
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
+                    IconButton(onClick = onSkipNext) {
                         Icon(
-                            imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (playbackState.isPlaying) "Пауза" else "Воспроизвести",
-                            modifier = Modifier.size(24.dp)
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = str(R.string.cd_next_track),
+                            tint = cs.onSurface
                         )
                     }
                 }
 
-                IconButton(onClick = onSkipNext) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Следующий трек",
-                        tint = cs.onSurface
-                    )
-                }
-            }
-
-            // Slim expressive progress ribbon along the bottom of the mini player
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 6.dp)
-                    .height(3.5.dp)
-                    .clip(CircleShape)
-                    .background(cs.surfaceContainerHighest)
-            ) {
+                // Slim expressive progress ribbon along the bottom of the mini player
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(progress)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 6.dp)
                         .height(3.5.dp)
                         .clip(CircleShape)
-                        .background(cs.primary)
-                )
+                        .background(cs.surfaceContainerHighest)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .height(3.5.dp)
+                            .clip(CircleShape)
+                            .background(cs.primary)
+                    )
+                }
             }
         }
     }
@@ -856,7 +955,7 @@ fun QueueBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Очередь (${playbackState.queue.size})",
+                        text = str(R.string.queue_title_count, playbackState.queue.size),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -894,7 +993,7 @@ fun QueueBottomSheet(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = track.title,
+                                    text = displayTrackTitle(track.title),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isCurrent) cs.primary else cs.onSurface,
@@ -902,7 +1001,7 @@ fun QueueBottomSheet(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = track.artist,
+                                    text = displayArtistName(track.artist),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = cs.onSurfaceVariant,
                                     maxLines = 1,
@@ -916,7 +1015,7 @@ fun QueueBottomSheet(
                             IconButton(onClick = { onRemove(index) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Убрать из очереди",
+                                    contentDescription = str(R.string.cd_remove_from_queue),
                                     tint = cs.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
                                 )

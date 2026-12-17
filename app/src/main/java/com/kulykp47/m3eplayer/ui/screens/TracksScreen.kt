@@ -48,11 +48,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kulykp47.m3eplayer.R
 import com.kulykp47.m3eplayer.data.model.PlaybackState
 import com.kulykp47.m3eplayer.data.model.Track
 import com.kulykp47.m3eplayer.data.repository.ResolvedArtwork
 import com.kulykp47.m3eplayer.ui.components.TrackRow
-import com.kulykp47.m3eplayer.ui.components.formatRussianCount
+import com.kulykp47.m3eplayer.ui.i18n.pluralStr
+import com.kulykp47.m3eplayer.ui.i18n.str
 
 @Composable
 fun TracksScreen(
@@ -102,13 +104,13 @@ fun TracksScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Треки",
+                        text = str(R.string.tracks_title),
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = cs.onSurface
                     )
                     Text(
-                        text = formatRussianCount(tracks.size, "трек", "трека", "треков"),
+                        text = pluralStr(R.plurals.track_count, tracks.size, tracks.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurfaceVariant
                     )
@@ -119,13 +121,13 @@ fun TracksScreen(
                         onClick = onPickAudioFiles,
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Добавить аудиофайлы")
+                        Icon(Icons.Rounded.Add, contentDescription = str(R.string.cd_add_audio_files))
                     }
                     FilledTonalIconButton(
                         onClick = onRescan,
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Пересканировать")
+                        Icon(Icons.Rounded.Refresh, contentDescription = str(R.string.cd_rescan_library))
                     }
                 }
             }
@@ -136,12 +138,12 @@ fun TracksScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text("Поиск по трекам, артистам, альбомам") },
+                placeholder = { Text(str(R.string.tracks_search_placeholder)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Rounded.Clear, contentDescription = "Очистить")
+                            Icon(Icons.Rounded.Clear, contentDescription = str(R.string.cd_clear_search))
                         }
                     }
                 },
@@ -171,7 +173,7 @@ fun TracksScreen(
                         ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = "Сканируем музыку на устройстве...",
+                            text = str(R.string.tracks_scanning),
                             style = MaterialTheme.typography.titleMedium,
                             color = cs.onSurfaceVariant
                         )
@@ -203,7 +205,7 @@ fun TracksScreen(
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Слушать все", fontWeight = FontWeight.Bold)
+                        Text(str(R.string.action_play_all), fontWeight = FontWeight.Bold)
                     }
                     FilledTonalButton(
                         onClick = {
@@ -219,7 +221,7 @@ fun TracksScreen(
                     ) {
                         Icon(Icons.Rounded.Shuffle, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Перемешать", fontWeight = FontWeight.Bold)
+                        Text(str(R.string.action_shuffle), fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -234,7 +236,7 @@ fun TracksScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Ничего не найдено по запросу «$searchQuery»",
+                            text = str(R.string.tracks_no_matches, searchQuery),
                             style = MaterialTheme.typography.bodyLarge,
                             color = cs.onSurfaceVariant
                         )
@@ -300,14 +302,14 @@ private fun EmptyLibraryCard(
             }
             Spacer(modifier = Modifier.height(18.dp))
             Text(
-                text = "Музыка пока не найдена",
+                text = str(R.string.empty_library_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Поместите MP3/FLAC/M4A треки в память телефона или выберите аудиофайлы вручную",
+                text = str(R.string.empty_library_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -320,7 +322,7 @@ private fun EmptyLibraryCard(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Выбрать аудиофайлы")
+                Text(str(R.string.action_pick_audio_files))
             }
             Spacer(modifier = Modifier.height(10.dp))
             FilledTonalButton(
@@ -330,7 +332,7 @@ private fun EmptyLibraryCard(
             ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Сканировать снова")
+                Text(str(R.string.action_scan_again))
             }
         }
     }
